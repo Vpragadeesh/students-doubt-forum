@@ -10,4 +10,8 @@ public interface AnswerVoteRepository extends JpaRepository<AnswerVote, Long> {
     Optional<AnswerVote> findByAnswerIdAndUserId(Long answerId, Long userId);
 
     boolean existsByAnswerIdAndUserId(Long answerId, Long userId);
+
+    void deleteByAnswerId(Long answerId);
+
+    void deleteByAnswerQuestionId(Long questionId);
 }

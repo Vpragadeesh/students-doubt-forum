@@ -17,9 +17,13 @@ public interface AnswerRepository extends JpaRepository<Answer, Long> {
 
     List<Answer> findByQuestionId(Long questionId);
 
+    long countByQuestionId(Long questionId);
+
     Optional<Answer> findByQuestionIdAndIsAcceptedTrue(Long questionId);
 
     long countByAuthorIdAndIsAcceptedTrue(Long authorId);
+
+    void deleteByQuestionId(Long questionId);
 
     @Modifying
     @Query("update Answer a set a.upvoteCount = a.upvoteCount + :delta where a.id = :id")

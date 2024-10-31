@@ -1,0 +1,12 @@
+package com.doubtforum.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+import java.util.List;
+
+public record QuestionRequest(
+        @NotBlank @Size(max = 200) String title,
+        @NotBlank String bodyMd,
+        @Size(max = 5) List<String> tags) {
+}
