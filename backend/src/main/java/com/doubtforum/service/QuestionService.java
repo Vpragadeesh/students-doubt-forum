@@ -1,5 +1,6 @@
 package com.doubtforum.service;
 
+import com.doubtforum.dto.AnswerResponse;
 import com.doubtforum.dto.QuestionRequest;
 import com.doubtforum.dto.QuestionResponse;
 import com.doubtforum.entity.Answer;
@@ -29,15 +30,17 @@ public class QuestionService {
     private final TagService tagService;
     private final AnswerRepository answerRepository;
     private final AnswerVoteRepository answerVoteRepository;
+    private final AnswerService answerService;
 
     public QuestionService(QuestionRepository questionRepository, UserRepository userRepository,
                            TagService tagService, AnswerRepository answerRepository,
-                           AnswerVoteRepository answerVoteRepository) {
+                           AnswerVoteRepository answerVoteRepository, AnswerService answerService) {
         this.questionRepository = questionRepository;
         this.userRepository = userRepository;
         this.tagService = tagService;
         this.answerRepository = answerRepository;
         this.answerVoteRepository = answerVoteRepository;
+        this.answerService = answerService;
     }
 
     @Transactional(readOnly = true)
@@ -51,6 +54,13 @@ public class QuestionService {
     @Transactional(readOnly = true)
     public QuestionResponse getQuestion(Long id) {
         return toResponse(findQuestion(id));
+    }
+
+    @Transactional(readOnly = true)
+    public QuestionResponse getQuestionDetail(Long id, Long currentUserIdOrNull) {
+        Question question = findQuestion(id);
+        List<AnswerResponse> answers = answerService.getAnswerTree(id, currentUserIdOrNull);
+        return toResponse(question, answers);
     }
 
     @Transactional
@@ -103,10 +113,14 @@ public class QuestionService {
     }
 
     private QuestionResponse toResponse(Question question) {
+        return toResponse(question, List.of());
+    }
+
+    private QuestionResponse toResponse(Question question, List<AnswerResponse> answers) {
         long answerCount = answerRepository.countByQuestionId(question.getId());
         Long acceptedAnswerId = answerRepository.findByQuestionIdAndIsAcceptedTrue(question.getId())
                 .map(Answer::getId)
                 .orElse(null);
-        return QuestionResponse.from(question, answerCount, acceptedAnswerId);
+        return QuestionResponse.from(question, answerCount, acceptedAnswerId, answers);
     }
 }

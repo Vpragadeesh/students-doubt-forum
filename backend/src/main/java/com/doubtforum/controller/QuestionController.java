@@ -55,8 +55,8 @@ public class QuestionController {
     }
 
     @GetMapping("/{id}")
-    public QuestionResponse get(@PathVariable Long id) {
-        return questionService.getQuestion(id);
+    public QuestionResponse get(@PathVariable Long id, Authentication authentication) {
+        return questionService.getQuestionDetail(id, CurrentUser.idOrNull(authentication));
     }
 
     @PutMapping("/{id}")

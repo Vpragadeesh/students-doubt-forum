@@ -14,10 +14,16 @@ public record QuestionResponse(
         List<TagResponse> tags,
         long answerCount,
         Long acceptedAnswerId,
+        List<AnswerResponse> answers,
         Instant createdAt,
         Instant updatedAt) {
 
     public static QuestionResponse from(Question question, long answerCount, Long acceptedAnswerId) {
+        return from(question, answerCount, acceptedAnswerId, List.of());
+    }
+
+    public static QuestionResponse from(Question question, long answerCount, Long acceptedAnswerId,
+                                        List<AnswerResponse> answers) {
         List<TagResponse> tags = question.getTags().stream()
                 .sorted(Comparator.comparing(tag -> tag.getName()))
                 .map(TagResponse::from)
@@ -30,6 +36,7 @@ public record QuestionResponse(
                 tags,
                 answerCount,
                 acceptedAnswerId,
+                answers == null ? List.of() : answers,
                 question.getCreatedAt(),
                 question.getUpdatedAt());
     }
