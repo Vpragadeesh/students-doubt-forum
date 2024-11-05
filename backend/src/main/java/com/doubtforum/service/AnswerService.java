@@ -6,11 +6,14 @@ import com.doubtforum.entity.Answer;
 import com.doubtforum.entity.Question;
 import com.doubtforum.entity.User;
 import com.doubtforum.exception.FieldValidationException;
+import com.doubtforum.exception.ForbiddenActionException;
 import com.doubtforum.exception.ResourceNotFoundException;
 import com.doubtforum.repository.AnswerRepository;
 import com.doubtforum.repository.AnswerVoteRepository;
 import com.doubtforum.repository.QuestionRepository;
 import com.doubtforum.repository.UserRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +29,9 @@ public class AnswerService {
     private final AnswerVoteRepository answerVoteRepository;
     private final QuestionRepository questionRepository;
     private final UserRepository userRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     public AnswerService(AnswerRepository answerRepository, AnswerVoteRepository answerVoteRepository,
                          QuestionRepository questionRepository, UserRepository userRepository) {
@@ -63,6 +69,45 @@ public class AnswerService {
         answer.setParentAnswer(parent);
         Answer saved = answerRepository.save(answer);
         return AnswerResponse.from(saved, false, List.of());
+    }
+
+    @Transactional
+    public AnswerResponse acceptAnswer(Long questionId, Long answerId, Long currentUserId) {
+        Question question = questionRepository.findById(questionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Question not found"));
+        if (!question.getAuthor().getId().equals(currentUserId)) {
+            throw new ForbiddenActionException("Only the question author can accept an answer");
+        }
+        Answer answer = answerRepository.findById(answerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Answer not found"));
+        if (!answer.getQuestion().getId().equals(questionId)) {
+            throw new FieldValidationException(Map.of(
+                    "answerId", "Answer belongs to a different question"));
+        }
+        if (answer.getParentAnswer() != null) {
+            throw new FieldValidationException(Map.of(
+                    "answerId", "Only a top-level answer can be accepted"));
+        }
+
+        var previous = answerRepository.findByQuestionIdAndIsAcceptedTrue(questionId);
+        if (previous.isPresent() && previous.get().getId().equals(answerId)) {
+            boolean upvoted = isUpvotedBy(answer, currentUserId);
+            return AnswerResponse.from(answer, upvoted, List.of());
+        }
+        if (previous.isPresent()) {
+            Answer previousAnswer = previous.get();
+            previousAnswer.setAccepted(false);
+            userRepository.adjustReputation(previousAnswer.getAuthor().getId(), -15);
+        }
+        answer.setAccepted(true);
+        userRepository.adjustReputation(answer.getAuthor().getId(), 15);
+
+        entityManager.flush();
+        entityManager.clear();
+        Answer reloaded = answerRepository.findById(answerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Answer not found"));
+        boolean upvoted = isUpvotedBy(reloaded, currentUserId);
+        return AnswerResponse.from(reloaded, upvoted, List.of());
     }
 
     @Transactional(readOnly = true)
