@@ -6,11 +6,17 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import org.springframework.data.domain.Pageable;
+
+import java.util.List;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByEmail(String email);
+
+    @Query("select u from User u order by u.reputation desc, u.name asc")
+    List<User> findTopUsers(Pageable pageable);
 
     @Modifying
     @Query("update User u set u.reputation = u.reputation + :delta where u.id = :id")
