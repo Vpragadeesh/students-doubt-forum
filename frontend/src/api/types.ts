@@ -1,0 +1,66 @@
+export interface User {
+  id: number
+  name: string
+  email: string
+  reputation: number
+}
+
+export interface Tag {
+  id: number
+  name: string
+  slug: string
+}
+
+export interface AnswerResponse {
+  id: number
+  bodyMd: string
+  author: User
+  questionId: number
+  parentAnswerId: number | null
+  upvoteCount: number
+  isAccepted: boolean
+  upvotedByMe: boolean
+  replies: AnswerResponse[]
+  createdAt: string
+}
+
+export interface QuestionListItem {
+  id: number
+  title: string
+  bodyMd: string
+  author: User
+  tags: Tag[]
+  answerCount: number
+  acceptedAnswerId: number | null
+  answers: AnswerResponse[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Page<T> {
+  content: T[]
+  totalElements: number
+  totalPages: number
+  number: number
+  size: number
+}
+
+export interface AuthResponse {
+  token: string
+  user: User
+}
+
+export interface LeaderboardEntry {
+  rank: number
+  name: string
+  reputation: number
+  acceptedAnswerCount: number
+}
+
+export interface ApiErrorBody {
+  timestamp: string
+  status: number
+  error: string
+  message: string
+  fieldErrors: Record<string, string>
+}
