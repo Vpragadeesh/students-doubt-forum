@@ -2,6 +2,7 @@ import { Link, Route, Routes, useNavigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import { FeedPage } from './pages/FeedPage'
 import { LoginPage } from './pages/LoginPage'
+import { QuestionDetailPage } from './pages/QuestionDetailPage'
 import { RegisterPage } from './pages/RegisterPage'
 
 function Header() {
@@ -59,6 +60,7 @@ export default function App() {
       <Header />
       <Routes>
         <Route path="/" element={<FeedPage />} />
+        <Route path="/questions/:id" element={<QuestionDetailPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
       </Routes>

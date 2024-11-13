@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import type { Page, QuestionListItem } from './types'
+import type { Page, QuestionDetail, QuestionListItem } from './types'
 
 export interface ListQuestionsParams {
   tags?: string[]
@@ -26,5 +26,10 @@ export async function listQuestions(params: ListQuestionsParams = {}): Promise<P
   const response = await apiClient.get<Page<QuestionListItem>>(
     query ? `/api/questions?${query}` : '/api/questions',
   )
+  return response.data
+}
+
+export async function getQuestion(id: number): Promise<QuestionDetail> {
+  const response = await apiClient.get<QuestionDetail>(`/api/questions/${id}`)
   return response.data
 }

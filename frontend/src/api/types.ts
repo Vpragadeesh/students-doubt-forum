@@ -37,6 +37,9 @@ export interface QuestionListItem {
   updatedAt: string
 }
 
+/** Detail view of a question; `answers` is populated by GET /api/questions/{id}. */
+export type QuestionDetail = QuestionListItem
+
 export interface Page<T> {
   content: T[]
   totalElements: number
