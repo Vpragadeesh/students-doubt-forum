@@ -29,6 +29,22 @@ export async function listQuestions(params: ListQuestionsParams = {}): Promise<P
   return response.data
 }
 
+export interface QuestionPayload {
+  title: string
+  bodyMd: string
+  tags: string[]
+}
+
+export async function createQuestion(payload: QuestionPayload): Promise<QuestionListItem> {
+  const response = await apiClient.post<QuestionListItem>('/api/questions', payload)
+  return response.data
+}
+
+export async function updateQuestion(id: number, payload: QuestionPayload): Promise<QuestionListItem> {
+  const response = await apiClient.put<QuestionListItem>(`/api/questions/${id}`, payload)
+  return response.data
+}
+
 export async function getQuestion(id: number): Promise<QuestionDetail> {
   const response = await apiClient.get<QuestionDetail>(`/api/questions/${id}`)
   return response.data

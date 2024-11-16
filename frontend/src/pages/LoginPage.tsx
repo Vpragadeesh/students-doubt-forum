@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getApiError, getErrorMessage } from '../api/client'
+import { FormField } from '../components/common/FormField'
 import { useAuth } from '../context/AuthContext'
+
+const inputClass =
+  'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500'
 
 export function LoginPage() {
   const { login } = useAuth()
@@ -36,36 +40,26 @@ export function LoginPage() {
     <div className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       <h2 className="text-lg font-bold text-slate-900">Login</h2>
       <form onSubmit={handleSubmit} className="mt-4 space-y-4" noValidate>
-        <div>
-          <label htmlFor="login-email" className="block text-sm font-medium text-slate-700">
-            College email
-          </label>
+        <FormField label="College email" htmlFor="login-email" error={fieldErrors.email}>
           <input
             id="login-email"
             type="email"
             autoComplete="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+            className={inputClass}
           />
-          {fieldErrors.email && <p className="mt-1 text-sm text-red-600">{fieldErrors.email}</p>}
-        </div>
-        <div>
-          <label htmlFor="login-password" className="block text-sm font-medium text-slate-700">
-            Password
-          </label>
+        </FormField>
+        <FormField label="Password" htmlFor="login-password" error={fieldErrors.password}>
           <input
             id="login-password"
             type="password"
             autoComplete="current-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+            className={inputClass}
           />
-          {fieldErrors.password && (
-            <p className="mt-1 text-sm text-red-600">{fieldErrors.password}</p>
-          )}
-        </div>
+        </FormField>
         {formError && (
           <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</p>
         )}

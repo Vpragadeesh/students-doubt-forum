@@ -5,6 +5,7 @@ import { getErrorMessage } from '../api/client'
 import { getQuestion } from '../api/questions'
 import type { AnswerResponse, QuestionDetail } from '../api/types'
 import { AnswerCard } from '../components/forum/AnswerCard'
+import { AskQuestionModal } from '../components/forum/AskQuestionModal'
 import { MarkdownEditor } from '../components/forum/MarkdownEditor'
 import { MarkdownRenderer } from '../components/forum/MarkdownRenderer'
 import { useAuth } from '../context/AuthContext'
@@ -51,6 +52,7 @@ export function QuestionDetailPage() {
   const [loadFailed, setLoadFailed] = useState(false)
   const [answerBody, setAnswerBody] = useState('')
   const [answerSubmitting, setAnswerSubmitting] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
 
   const loadQuestion = useCallback(async () => {
     try {
@@ -163,6 +165,15 @@ export function QuestionDetailPage() {
               Solved
             </span>
           )}
+          {user?.id === question.author.id && (
+            <button
+              type="button"
+              onClick={() => setEditOpen(true)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-blue-400"
+            >
+              Edit
+            </button>
+          )}
         </div>
         <div className="mt-2 text-sm text-slate-500">
           Asked by {question.author.name} · {question.author.reputation} rep ·{' '}
@@ -234,6 +245,17 @@ export function QuestionDetailPage() {
           </p>
         </div>
       )}
+
+      <AskQuestionModal
+        isOpen={editOpen}
+        onClose={() => setEditOpen(false)}
+        initial={question}
+        onSaved={async () => {
+          setEditOpen(false)
+          showToast('Question updated', 'success')
+          await loadQuestion()
+        }}
+      />
     </div>
   )
 }

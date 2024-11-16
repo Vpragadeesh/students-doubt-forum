@@ -4,6 +4,7 @@ import { getErrorMessage } from '../api/client'
 import { listQuestions } from '../api/questions'
 import { getTags } from '../api/tags'
 import type { Page, QuestionListItem, Tag } from '../api/types'
+import { AskQuestionModal } from '../components/forum/AskQuestionModal'
 import { LeaderboardWidget } from '../components/forum/LeaderboardWidget'
 import { QuestionCard } from '../components/forum/QuestionCard'
 import { TagFilterBar } from '../components/forum/TagFilterBar'
@@ -27,6 +28,8 @@ export function FeedPage() {
   const [tags, setTags] = useState<Tag[]>([])
   const [loading, setLoading] = useState(true)
   const [searchInput, setSearchInput] = useState(keyword)
+  const [askOpen, setAskOpen] = useState(false)
+  const [refreshKey, setRefreshKey] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -61,7 +64,7 @@ export function FeedPage() {
     }
     // selectedTags is a fresh array each render; depend on its joined value.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedTags.join(','), keyword, page])
+  }, [selectedTags.join(','), keyword, page, refreshKey])
 
   const updateParams = (updates: Record<string, string | null>) => {
     const next = new URLSearchParams(searchParams)
@@ -88,7 +91,7 @@ export function FeedPage() {
     if (!user) {
       navigate('/login')
     } else {
-      showToast('The ask-question form opens here in the next step', 'info')
+      setAskOpen(true)
     }
   }
 
@@ -190,6 +193,16 @@ export function FeedPage() {
       <aside className="w-full shrink-0 lg:w-80">
         <LeaderboardWidget />
       </aside>
+
+      <AskQuestionModal
+        isOpen={askOpen}
+        onClose={() => setAskOpen(false)}
+        onSaved={() => {
+          setAskOpen(false)
+          setRefreshKey((key) => key + 1)
+          showToast('Question posted', 'success')
+        }}
+      />
     </div>
   )
 }
