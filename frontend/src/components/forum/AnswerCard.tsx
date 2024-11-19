@@ -25,14 +25,37 @@ export function AnswerCard({
   const [showReply, setShowReply] = useState(false)
   const [replyBody, setReplyBody] = useState('')
   const [replySubmitting, setReplySubmitting] = useState(false)
+  const [upvotePending, setUpvotePending] = useState(false)
+  const [acceptPending, setAcceptPending] = useState(false)
 
   const isOwnAnswer = currentUserId !== null && currentUserId === answer.author.id
   const canUpvote = currentUserId !== null && !isOwnAnswer
   const canAccept =
     currentUserId !== null &&
     currentUserId === questionAuthorId &&
+    currentUserId !== answer.author.id &&
     !answer.parentAnswerId &&
     !answer.isAccepted
+
+  const handleUpvoteClick = async () => {
+    if (upvotePending) return
+    setUpvotePending(true)
+    try {
+      await onUpvote(answer)
+    } finally {
+      setUpvotePending(false)
+    }
+  }
+
+  const handleAcceptClick = async () => {
+    if (acceptPending) return
+    setAcceptPending(true)
+    try {
+      await onAccept(answer)
+    } finally {
+      setAcceptPending(false)
+    }
+  }
 
   const handleReplySubmit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -80,7 +103,8 @@ export function AnswerCard({
         {canUpvote ? (
           <button
             type="button"
-            onClick={() => onUpvote(answer)}
+            disabled={upvotePending}
+            onClick={handleUpvoteClick}
             className={
               answer.upvotedByMe
                 ? 'rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700'
@@ -97,10 +121,11 @@ export function AnswerCard({
         {canAccept && (
           <button
             type="button"
-            onClick={() => onAccept(answer)}
-            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700"
+            disabled={acceptPending}
+            onClick={handleAcceptClick}
+            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
           >
-            Mark as Accepted
+            {acceptPending ? 'Accepting…' : 'Mark as Accepted'}
           </button>
         )}
         {depth === 0 && currentUserId !== null && (

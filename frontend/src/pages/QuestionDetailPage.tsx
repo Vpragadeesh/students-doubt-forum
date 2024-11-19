@@ -75,9 +75,8 @@ export function QuestionDetailPage() {
   }, [loadQuestion])
 
   const handleUpvote = async (answer: AnswerResponse) => {
-    const snapshot = question
-    if (snapshot) {
-      setQuestion({ ...snapshot, answers: toggleAnswerVote(snapshot.answers, answer.id) })
+    if (question) {
+      setQuestion({ ...question, answers: toggleAnswerVote(question.answers, answer.id) })
     }
     try {
       const updated = await upvoteAnswer(answer.id)
@@ -85,9 +84,13 @@ export function QuestionDetailPage() {
         current ? { ...current, answers: replaceAnswer(current.answers, updated) } : current,
       )
     } catch (error) {
-      if (snapshot) {
-        setQuestion(snapshot)
-      }
+      // Undo only this answer's optimistic toggle instead of restoring a
+      // whole-question snapshot that could clobber other answers' updates.
+      setQuestion((current) =>
+        current
+          ? { ...current, answers: toggleAnswerVote(current.answers, answer.id) }
+          : current,
+      )
       showToast(getErrorMessage(error, 'Could not update your upvote'), 'error')
     }
   }

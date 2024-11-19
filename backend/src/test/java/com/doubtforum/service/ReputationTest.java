@@ -7,6 +7,7 @@ import com.doubtforum.entity.User;
 import com.doubtforum.exception.FieldValidationException;
 import com.doubtforum.exception.ForbiddenActionException;
 import com.doubtforum.repository.AnswerRepository;
+import com.doubtforum.repository.AnswerVoteRepository;
 import com.doubtforum.repository.QuestionRepository;
 import com.doubtforum.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -14,9 +15,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -51,6 +60,9 @@ class ReputationTest {
 
     @Autowired
     private AnswerService answerService;
+
+    @Autowired
+    private AnswerVoteRepository answerVoteRepository;
 
     @Autowired
     private MockMvc mockMvc;
@@ -145,6 +157,135 @@ class ReputationTest {
         assertThrows(FieldValidationException.class,
                 () -> answerService.acceptAnswer(question.getId(), nested.getId(), asker.getId()));
         assertEquals(0, reputationOf(answerer.getId()));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentAcceptSameAnswerAwardsExactly15() throws Exception {
+        User asker = saveUser("asker-conc-same@test.edu");
+        User answerer = saveUser("answerer-conc-same@test.edu");
+        Question question = saveQuestion(asker);
+        Answer answer = saveAnswer(question, answerer, null);
+
+        List<Throwable> errors = runConcurrently(List.of(
+                () -> answerService.acceptAnswer(question.getId(), answer.getId(), asker.getId()),
+                () -> answerService.acceptAnswer(question.getId(), answer.getId(), asker.getId())));
+
+        assertTrue(errors.isEmpty(), "expected no errors but got " + errors);
+        assertEquals(15, reputationOf(answerer.getId()));
+        assertEquals(1, answerRepository.findByQuestionId(question.getId()).stream()
+                .filter(Answer::isAccepted).count());
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentAcceptDifferentAnswersLeavesExactlyOneAccepted() throws Exception {
+        User asker = saveUser("asker-conc-diff@test.edu");
+        User firstAnswerer = saveUser("first-conc-diff@test.edu");
+        User secondAnswerer = saveUser("second-conc-diff@test.edu");
+        Question question = saveQuestion(asker);
+        Answer first = saveAnswer(question, firstAnswerer, null);
+        Answer second = saveAnswer(question, secondAnswerer, null);
+
+        List<Throwable> errors = runConcurrently(List.of(
+                () -> answerService.acceptAnswer(question.getId(), first.getId(), asker.getId()),
+                () -> answerService.acceptAnswer(question.getId(), second.getId(), asker.getId())));
+
+        assertTrue(errors.isEmpty(), "expected no errors but got " + errors);
+        assertEquals(1, answerRepository.findByQuestionId(question.getId()).stream()
+                .filter(Answer::isAccepted).count());
+        assertEquals(15, reputationOf(firstAnswerer.getId()) + reputationOf(secondAnswerer.getId()));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentToggleOffOnlyDecrementsOnce() throws Exception {
+        User asker = saveUser("asker-conc-off@test.edu");
+        User answerer = saveUser("answerer-conc-off@test.edu");
+        User voter = saveUser("voter-conc-off@test.edu");
+        Question question = saveQuestion(asker);
+        Answer answer = saveAnswer(question, answerer, null);
+        voteService.toggleUpvote(answer.getId(), voter.getId());
+        assertEquals(5, reputationOf(answerer.getId()));
+
+        List<Throwable> errors = runConcurrently(List.of(
+                () -> voteService.toggleUpvote(answer.getId(), voter.getId()),
+                () -> voteService.toggleUpvote(answer.getId(), voter.getId())));
+
+        assertTrue(errors.isEmpty(), "expected no errors but got " + errors);
+        assertEquals(0, answerRepository.findById(answer.getId()).orElseThrow().getUpvoteCount());
+        assertEquals(0, reputationOf(answerer.getId()));
+        assertFalse(answerVoteRepository.existsByAnswerIdAndUserId(answer.getId(), voter.getId()));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentToggleOnOnlyCountsOnce() throws Exception {
+        User asker = saveUser("asker-conc-on@test.edu");
+        User answerer = saveUser("answerer-conc-on@test.edu");
+        User voter = saveUser("voter-conc-on@test.edu");
+        Question question = saveQuestion(asker);
+        Answer answer = saveAnswer(question, answerer, null);
+
+        List<Throwable> errors = runConcurrently(List.of(
+                () -> voteService.toggleUpvote(answer.getId(), voter.getId()),
+                () -> voteService.toggleUpvote(answer.getId(), voter.getId())));
+
+        assertEquals(1, errors.size(), "expected exactly one losing toggle to fail, got " + errors);
+        assertEquals(1, answerRepository.findById(answer.getId()).orElseThrow().getUpvoteCount());
+        assertEquals(5, reputationOf(answerer.getId()));
+        assertTrue(answerVoteRepository.existsByAnswerIdAndUserId(answer.getId(), voter.getId()));
+    }
+
+    private List<Throwable> runConcurrently(List<Runnable> tasks) throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(tasks.size());
+        CountDownLatch ready = new CountDownLatch(tasks.size());
+        CountDownLatch go = new CountDownLatch(1);
+        List<Future<?>> futures = new ArrayList<>();
+        try {
+            for (Runnable task : tasks) {
+                futures.add(executor.submit(() -> {
+                    ready.countDown();
+                    try {
+                        if (!go.await(30, TimeUnit.SECONDS)) {
+                            throw new IllegalStateException("start latch timeout");
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException(e);
+                    }
+                    task.run();
+                    return null;
+                }));
+            }
+            if (!ready.await(30, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("threads did not get ready");
+            }
+            go.countDown();
+            List<Throwable> errors = new ArrayList<>();
+            for (Future<?> future : futures) {
+                try {
+                    future.get(60, TimeUnit.SECONDS);
+                } catch (ExecutionException e) {
+                    errors.add(e.getCause());
+                }
+            }
+            return errors;
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void selfAcceptThrowsForbiddenAndReputationUnchanged() {
+        User asker = saveUser("asker-selfaccept@test.edu");
+        Question question = saveQuestion(asker);
+        Answer ownAnswer = saveAnswer(question, asker, null);
+
+        assertThrows(ForbiddenActionException.class,
+                () -> answerService.acceptAnswer(question.getId(), ownAnswer.getId(), asker.getId()));
+        assertEquals(0, reputationOf(asker.getId()));
+        assertFalse(answerRepository.findById(ownAnswer.getId()).orElseThrow().isAccepted());
     }
 
     @Test

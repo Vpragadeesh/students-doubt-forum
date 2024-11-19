@@ -47,9 +47,14 @@ public class VoteService {
 
         Optional<AnswerVote> existing = answerVoteRepository.findByAnswerIdAndUserId(answerId, userId);
         if (existing.isPresent()) {
-            answerVoteRepository.delete(existing.get());
-            answerRepository.adjustUpvoteCount(answerId, -1);
-            userRepository.adjustReputation(authorId, -5);
+            // Gate the decrement on the actual delete: a concurrent toggle-off
+            // may have deleted the row first (count 0 here), in which case that
+            // transaction already applied the single decrement.
+            int deleted = answerVoteRepository.removeVote(answerId, userId);
+            if (deleted == 1) {
+                answerRepository.adjustUpvoteCount(answerId, -1);
+                userRepository.adjustReputation(authorId, -5);
+            }
         } else {
             AnswerVote vote = new AnswerVote();
             vote.setAnswer(answer);

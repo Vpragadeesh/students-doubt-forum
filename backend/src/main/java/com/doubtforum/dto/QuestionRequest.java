@@ -7,6 +7,6 @@ import java.util.List;
 
 public record QuestionRequest(
         @NotBlank @Size(max = 200) String title,
-        @NotBlank String bodyMd,
+        @NotBlank @Size(max = 10000) String bodyMd,
         @Size(max = 5) List<String> tags) {
 }

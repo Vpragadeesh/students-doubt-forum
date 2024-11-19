@@ -73,7 +73,9 @@ public class AnswerService {
 
     @Transactional
     public AnswerResponse acceptAnswer(Long questionId, Long answerId, Long currentUserId) {
-        Question question = questionRepository.findById(questionId)
+        // Pessimistic lock on the question row serializes concurrent accepts,
+        // keeping the at-most-one accepted answer invariant.
+        Question question = questionRepository.findByIdForUpdate(questionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Question not found"));
         if (!question.getAuthor().getId().equals(currentUserId)) {
             throw new ForbiddenActionException("Only the question author can accept an answer");
@@ -87,6 +89,9 @@ public class AnswerService {
         if (answer.getParentAnswer() != null) {
             throw new FieldValidationException(Map.of(
                     "answerId", "Only a top-level answer can be accepted"));
+        }
+        if (answer.getAuthor().getId().equals(currentUserId)) {
+            throw new ForbiddenActionException("You cannot accept your own answer");
         }
 
         var previous = answerRepository.findByQuestionIdAndIsAcceptedTrue(questionId);

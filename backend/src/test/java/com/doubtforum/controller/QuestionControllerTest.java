@@ -169,6 +169,47 @@ class QuestionControllerTest {
                 .andExpect(jsonPath("$.content").isEmpty());
     }
 
+    @Test
+    void oversizedBodiesReturn400WithFieldErrors() throws Exception {
+        String token = registerAndToken("oversized@test.edu");
+        String oversized = "x".repeat(10001);
+
+        mockMvc.perform(post("/api/questions")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of(
+                                "title", "Oversized question body",
+                                "bodyMd", oversized,
+                                "tags", List.of("dsa")))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.bodyMd").exists());
+
+        MvcResult created = mockMvc.perform(post("/api/questions")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of(
+                                "title", "Normal question for oversized answer",
+                                "bodyMd", "normal body",
+                                "tags", List.of("dsa")))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long questionId = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(post("/api/questions/" + questionId + "/answers")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("bodyMd", oversized))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.bodyMd").exists());
+    }
+
+    @Test
+    void pageBeyondLastReturns200WithEmptyContent() throws Exception {
+        mockMvc.perform(get("/api/questions").param("page", "999").param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty());
+    }
+
     private void createQuestion(String token, String title, String body, List<String> tags) throws Exception {
         mockMvc.perform(post("/api/questions")
                         .header("Authorization", "Bearer " + token)

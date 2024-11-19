@@ -8,7 +8,7 @@ import java.util.List;
 public record AnswerResponse(
         Long id,
         String bodyMd,
-        UserResponse author,
+        PublicUserResponse author,
         Long questionId,
         Long parentAnswerId,
         int upvoteCount,
@@ -21,7 +21,7 @@ public record AnswerResponse(
         return new AnswerResponse(
                 answer.getId(),
                 answer.getBodyMd(),
-                UserResponse.from(answer.getAuthor()),
+                PublicUserResponse.from(answer.getAuthor()),
                 answer.getQuestion().getId(),
                 answer.getParentAnswer() == null ? null : answer.getParentAnswer().getId(),
                 answer.getUpvoteCount(),

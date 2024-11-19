@@ -8,6 +8,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.not;
@@ -127,6 +133,33 @@ class AuthControllerTest {
                                 "tags", java.util.List.of("dsa")))))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401));
+    }
+
+    @Test
+    void expiredTokenIsTreatedAsAnonymous() throws Exception {
+        SecretKey key = Keys.hmacShaKeyFor(
+                "test-secret-key-for-doubt-forum-tests-32chars".getBytes(StandardCharsets.UTF_8));
+        long now = System.currentTimeMillis();
+        String expiredToken = Jwts.builder()
+                .subject("1")
+                .issuedAt(new Date(now - 7_200_000))
+                .expiration(new Date(now - 3_600_000))
+                .signWith(key)
+                .compact();
+
+        mockMvc.perform(post("/api/questions")
+                        .header("Authorization", "Bearer " + expiredToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of(
+                                "title", "Expired token question",
+                                "bodyMd", "should not be created",
+                                "tags", java.util.List.of("dsa")))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
+        mockMvc.perform(get("/api/questions")
+                        .header("Authorization", "Bearer " + expiredToken))
+                .andExpect(status().isOk());
     }
 
     @Test

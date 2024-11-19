@@ -48,7 +48,7 @@ class AnswerControllerTest {
                         .content(json(Map.of("bodyMd", "Use inorder traversal"))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.bodyMd").value("Use inorder traversal"))
-                .andExpect(jsonPath("$.author.email").value("answerer-a@test.edu"))
+                .andExpect(jsonPath("$.author.email").doesNotExist())
                 .andExpect(jsonPath("$.questionId").value((int) questionId))
                 .andExpect(jsonPath("$.parentAnswerId").value(nullValue()))
                 .andExpect(jsonPath("$.upvoteCount").value(0))
@@ -60,6 +60,8 @@ class AnswerControllerTest {
                 .andExpect(jsonPath("$.answerCount").value(1))
                 .andExpect(jsonPath("$.answers.length()").value(1))
                 .andExpect(jsonPath("$.answers[0].bodyMd").value("Use inorder traversal"))
+                .andExpect(jsonPath("$.answers[0].author.email").doesNotExist())
+                .andExpect(jsonPath("$.author.email").doesNotExist())
                 .andExpect(jsonPath("$.answers[0].upvotedByMe").value(false));
     }
 

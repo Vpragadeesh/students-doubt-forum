@@ -5,6 +5,13 @@ export interface User {
   reputation: number
 }
 
+/** Public author shape in question/answer payloads (no email). */
+export interface PublicUser {
+  id: number
+  name: string
+  reputation: number
+}
+
 export interface Tag {
   id: number
   name: string
@@ -14,7 +21,7 @@ export interface Tag {
 export interface AnswerResponse {
   id: number
   bodyMd: string
-  author: User
+  author: PublicUser
   questionId: number
   parentAnswerId: number | null
   upvoteCount: number
@@ -28,7 +35,7 @@ export interface QuestionListItem {
   id: number
   title: string
   bodyMd: string
-  author: User
+  author: PublicUser
   tags: Tag[]
   answerCount: number
   acceptedAnswerId: number | null
