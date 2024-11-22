@@ -18,6 +18,16 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u from User u order by u.reputation desc, u.name asc")
     List<User> findTopUsers(Pageable pageable);
 
+    @Query("""
+            select u from User u
+            where (:q = '' or lower(u.name) like concat('%', :q, '%'))
+            order by case when :mode = 'newest' then u.createdAt end desc,
+                     u.reputation desc, u.name asc
+            """)
+    org.springframework.data.domain.Page<User> searchUsers(@Param("q") String q,
+                                                           @Param("mode") String mode,
+                                                           Pageable pageable);
+
     @Modifying
     @Query("update User u set u.reputation = u.reputation + :delta where u.id = :id")
     int adjustReputation(@Param("id") Long id, @Param("delta") int delta);

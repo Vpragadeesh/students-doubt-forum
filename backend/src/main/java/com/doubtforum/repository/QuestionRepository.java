@@ -6,6 +6,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -19,12 +20,25 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     @Query("select q from Question q where q.id = :id")
     Optional<Question> findByIdForUpdate(@Param("id") Long id);
 
+    @Modifying
+    @Query("update Question q set q.voteScore = q.voteScore + :delta where q.id = :id")
+    int adjustVoteScore(@Param("id") Long id, @Param("delta") int delta);
+
+    long countByAuthorId(Long authorId);
+
+    @Query("select count(q) from Question q join q.tags t where t.id = :tagId")
+    long countByTagId(@Param("tagId") Long tagId);
+
     @Query(value = """
             select distinct q from Question q
             left join q.tags t
             where (:tagCount = 0 or t.slug in :tags)
               and (:q = '' or lower(q.title) like concat('%', :q, '%')
                    or lower(q.bodyMd) like concat('%', :q, '%'))
+              and (:course = '' or lower(q.courseCode) = :course)
+              and (:semester = '' or lower(q.semester) = :semester)
+              and (:unanswered = false
+                   or not exists (select 1 from Answer a where a.question = q))
             """,
             countQuery = """
             select count(distinct q) from Question q
@@ -32,9 +46,16 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             where (:tagCount = 0 or t.slug in :tags)
               and (:q = '' or lower(q.title) like concat('%', :q, '%')
                    or lower(q.bodyMd) like concat('%', :q, '%'))
+              and (:course = '' or lower(q.courseCode) = :course)
+              and (:semester = '' or lower(q.semester) = :semester)
+              and (:unanswered = false
+                   or not exists (select 1 from Answer a where a.question = q))
             """)
     Page<Question> findFiltered(@Param("tags") List<String> tags,
                                 @Param("tagCount") int tagCount,
                                 @Param("q") String q,
+                                @Param("course") String course,
+                                @Param("semester") String semester,
+                                @Param("unanswered") boolean unanswered,
                                 Pageable pageable);
 }

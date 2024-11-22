@@ -89,6 +89,32 @@ class ReputationTest {
     }
 
     @Test
+    void voteSwitchFromDownToUpAdjustsByContribution() {
+        User asker = saveUser("asker-voteswitch@test.edu");
+        User answerer = saveUser("answerer-voteswitch@test.edu");
+        User voter = saveUser("voter-voteswitch@test.edu");
+        Question question = saveQuestion(asker);
+        Answer answer = saveAnswer(question, answerer, null);
+
+        AnswerResponse down = voteService.voteOnAnswer(answer.getId(), voter.getId(), -1);
+        assertEquals(-1, down.upvoteCount());
+        assertEquals(-1, down.userVote());
+        assertFalse(down.upvotedByMe());
+        assertEquals(-2, reputationOf(answerer.getId()));
+
+        AnswerResponse up = voteService.voteOnAnswer(answer.getId(), voter.getId(), 1);
+        assertEquals(1, up.upvoteCount());
+        assertEquals(1, up.userVote());
+        assertTrue(up.upvotedByMe());
+        assertEquals(5, reputationOf(answerer.getId()));
+
+        AnswerResponse toggledOff = voteService.voteOnAnswer(answer.getId(), voter.getId(), 1);
+        assertEquals(0, toggledOff.upvoteCount());
+        assertEquals(null, toggledOff.userVote());
+        assertEquals(0, reputationOf(answerer.getId()));
+    }
+
+    @Test
     void selfUpvoteThrowsForbiddenAndReputationUnchanged() {
         User asker = saveUser("asker-self@test.edu");
         User answerer = saveUser("answerer-self@test.edu");
@@ -147,15 +173,15 @@ class ReputationTest {
     }
 
     @Test
-    void acceptNestedAnswerReturns400() {
-        User asker = saveUser("asker-nested@test.edu");
-        User answerer = saveUser("answerer-nested@test.edu");
+    void acceptForeignAnswerReturns400() {
+        User asker = saveUser("asker-foreign@test.edu");
+        User answerer = saveUser("answerer-foreign@test.edu");
         Question question = saveQuestion(asker);
-        Answer top = saveAnswer(question, answerer, null);
-        Answer nested = saveAnswer(question, asker, top);
+        Question otherQuestion = saveQuestion(asker);
+        Answer foreign = saveAnswer(otherQuestion, answerer, null);
 
         assertThrows(FieldValidationException.class,
-                () -> answerService.acceptAnswer(question.getId(), nested.getId(), asker.getId()));
+                () -> answerService.acceptAnswer(question.getId(), foreign.getId(), asker.getId()));
         assertEquals(0, reputationOf(answerer.getId()));
     }
 
@@ -324,7 +350,6 @@ class ReputationTest {
         answer.setBodyMd("answer body");
         answer.setQuestion(question);
         answer.setAuthor(author);
-        answer.setParentAnswer(parent);
         return answerRepository.saveAndFlush(answer);
     }
 }

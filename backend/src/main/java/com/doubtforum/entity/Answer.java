@@ -36,11 +36,6 @@ public class Answer {
     @JoinColumn(name = "author_id", nullable = false)
     private User author;
 
-    // Null for top-level answers; set for depth-2 replies.
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "parent_answer_id")
-    private Answer parentAnswer;
-
     @Column(name = "upvote_count", nullable = false)
     private int upvoteCount = 0;
 

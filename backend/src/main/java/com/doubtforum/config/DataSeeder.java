@@ -22,17 +22,18 @@ public class DataSeeder implements CommandLineRunner {
             return;
         }
         List<String[]> tags = List.of(
-                new String[]{"DSA", "dsa"},
-                new String[]{"DBMS", "dbms"},
-                new String[]{"OS", "os"},
-                new String[]{"CN", "cn"},
-                new String[]{"OOP", "oop"},
-                new String[]{"Lab", "lab"}
+                new String[]{"DSA", "dsa", "Data structures and algorithms"},
+                new String[]{"DBMS", "dbms", "Databases, SQL and normalization"},
+                new String[]{"OS", "os", "Operating systems concepts"},
+                new String[]{"CN", "cn", "Computer networks and protocols"},
+                new String[]{"OOP", "oop", "Object oriented programming"},
+                new String[]{"Lab", "lab", "Programming lab practicals"}
         );
-        for (String[] pair : tags) {
+        for (String[] triple : tags) {
             Tag tag = new Tag();
-            tag.setName(pair[0]);
-            tag.setSlug(pair[1]);
+            tag.setName(triple[0]);
+            tag.setSlug(triple[1]);
+            tag.setDescription(triple[2]);
             tagRepository.save(tag);
         }
     }

@@ -2,8 +2,11 @@ package com.doubtforum.controller;
 
 import com.doubtforum.dto.QuestionRequest;
 import com.doubtforum.dto.QuestionResponse;
+import com.doubtforum.dto.VoteRequest;
 import com.doubtforum.security.CurrentUser;
+import com.doubtforum.service.BookmarkService;
 import com.doubtforum.service.QuestionService;
+import com.doubtforum.service.VoteService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -23,15 +26,21 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/questions")
 public class QuestionController {
 
     private final QuestionService questionService;
+    private final VoteService voteService;
+    private final BookmarkService bookmarkService;
 
-    public QuestionController(QuestionService questionService) {
+    public QuestionController(QuestionService questionService, VoteService voteService,
+                              BookmarkService bookmarkService) {
         this.questionService = questionService;
+        this.voteService = voteService;
+        this.bookmarkService = bookmarkService;
     }
 
     @PostMapping
@@ -44,14 +53,26 @@ public class QuestionController {
     public Page<QuestionResponse> list(
             @RequestParam(required = false) String tag,
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) String course,
+            @RequestParam(required = false) String semester,
+            @RequestParam(required = false, defaultValue = "false") boolean unanswered,
+            @RequestParam(required = false, defaultValue = "newest") String sort,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "10") int size,
+            Authentication authentication) {
         List<String> tags = tag == null ? List.of() : Arrays.stream(tag.split(","))
                 .map(String::trim)
                 .filter(value -> !value.isEmpty())
                 .toList();
-        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        return questionService.listQuestions(tags, q, pageable);
+        String sortProperty = switch (sort) {
+            case "active" -> "updatedAt";
+            case "votes" -> "voteScore";
+            default -> "createdAt";
+        };
+        int cappedSize = Math.max(1, Math.min(size, 100));
+        PageRequest pageable = PageRequest.of(page, cappedSize, Sort.by(Sort.Direction.DESC, sortProperty));
+        return questionService.listQuestions(tags, q, course, semester, unanswered, pageable,
+                CurrentUser.idOrNull(authentication));
     }
 
     @GetMapping("/{id}")
@@ -70,5 +91,18 @@ public class QuestionController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id, Authentication authentication) {
         questionService.deleteQuestion(id, CurrentUser.idOrNull(authentication));
+    }
+
+    @PostMapping("/{id}/vote")
+    public QuestionResponse vote(@PathVariable Long id,
+                                 @Valid @RequestBody VoteRequest request,
+                                 Authentication authentication) {
+        return voteService.voteOnQuestion(id, CurrentUser.idOrNull(authentication), request.value());
+    }
+
+    @PostMapping("/{id}/bookmark")
+    public Map<String, Boolean> bookmark(@PathVariable Long id, Authentication authentication) {
+        boolean bookmarked = bookmarkService.toggleBookmark(id, CurrentUser.idOrNull(authentication));
+        return Map.of("bookmarked", bookmarked);
     }
 }

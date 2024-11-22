@@ -11,15 +11,13 @@ import java.util.Optional;
 
 public interface AnswerRepository extends JpaRepository<Answer, Long> {
 
-    List<Answer> findByQuestionIdAndParentAnswerIsNullOrderByCreatedAtAsc(Long questionId);
-
-    List<Answer> findByParentAnswerIdOrderByCreatedAtAsc(Long parentAnswerId);
-
     List<Answer> findByQuestionId(Long questionId);
 
     List<Answer> findByQuestionIdOrderByCreatedAtAsc(Long questionId);
 
     long countByQuestionId(Long questionId);
+
+    long countByAuthorId(Long authorId);
 
     Optional<Answer> findByQuestionIdAndIsAcceptedTrue(Long questionId);
 

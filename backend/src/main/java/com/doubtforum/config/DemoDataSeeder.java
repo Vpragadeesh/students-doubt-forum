@@ -2,11 +2,14 @@ package com.doubtforum.config;
 
 import com.doubtforum.entity.Answer;
 import com.doubtforum.entity.AnswerVote;
+import com.doubtforum.entity.Comment;
 import com.doubtforum.entity.Question;
 import com.doubtforum.entity.Tag;
 import com.doubtforum.entity.User;
+import com.doubtforum.entity.UserRole;
 import com.doubtforum.repository.AnswerRepository;
 import com.doubtforum.repository.AnswerVoteRepository;
+import com.doubtforum.repository.CommentRepository;
 import com.doubtforum.repository.QuestionRepository;
 import com.doubtforum.repository.TagRepository;
 import com.doubtforum.repository.UserRepository;
@@ -30,18 +33,21 @@ public class DemoDataSeeder implements CommandLineRunner {
     private final AnswerRepository answerRepository;
     private final AnswerVoteRepository answerVoteRepository;
     private final TagRepository tagRepository;
+    private final CommentRepository commentRepository;
     private final PasswordEncoder passwordEncoder;
     private final String demoPassword;
 
     public DemoDataSeeder(UserRepository userRepository, QuestionRepository questionRepository,
                           AnswerRepository answerRepository, AnswerVoteRepository answerVoteRepository,
-                          TagRepository tagRepository, PasswordEncoder passwordEncoder,
+                          TagRepository tagRepository, CommentRepository commentRepository,
+                          PasswordEncoder passwordEncoder,
                           @Value("${DEMO_USER_PASSWORD:password123}") String demoPassword) {
         this.userRepository = userRepository;
         this.questionRepository = questionRepository;
         this.answerRepository = answerRepository;
         this.answerVoteRepository = answerVoteRepository;
         this.tagRepository = tagRepository;
+        this.commentRepository = commentRepository;
         this.passwordEncoder = passwordEncoder;
         this.demoPassword = demoPassword;
     }
@@ -59,6 +65,9 @@ public class DemoDataSeeder implements CommandLineRunner {
         User alice = user("Alice Kumar", "alice@college.edu");
         User bob = user("Bob Raj", "bob@college.edu");
         User carol = user("Carol Mary", "carol@college.edu");
+        User teacher = user("Prof. Sharma", "prof@college.edu");
+        teacher.setRole(UserRole.TEACHER);
+        userRepository.save(teacher);
 
         Question bstQuestion = question(carol,
                 "How to print BST inorder traversal in Java?",
@@ -96,13 +105,23 @@ public class DemoDataSeeder implements CommandLineRunner {
         acceptedAnswer(alice, osQuestion, "Paging divides memory into fixed frames and pages (no external fragmentation). Segmentation divides it into variable logical pieces like code/data/stack, so it can fragment externally.");
         userRepository.adjustReputation(alice.getId(), 30);
 
-        // Bob: one accepted answer (+15) and two upvotes on another answer (+10) -> 25.
-        acceptedAnswer(bob, sqlQuestion, "One student has many enrollments, so the join legitimately returns one row per enrollment. Use DISTINCT or GROUP BY if you only need one row per student.");
+        // Teacher: verified accepted answer on the SQL question (+15) -> 15.
+        acceptedAnswer(teacher, sqlQuestion, "One student has many enrollments, so the join legitimately returns one row per enrollment. Use DISTINCT or GROUP BY if you only need one row per student.");
+        userRepository.adjustReputation(teacher.getId(), 15);
+
+        // Bob: two upvotes on his BST answer (+10) -> 10.
+        Answer bobSqlAnswer = answer(bob, sqlQuestion, "Check whether student_id is unique in enrollments; the course table join multiplies rows further.");
         Answer bobBstAnswer = answer(bob, bstQuestion, "Recursive solution works, but remember to handle the null/base case first to avoid NPE.");
         upvote(bobBstAnswer, carol);
         upvote(bobBstAnswer, alice);
         answerRepository.adjustUpvoteCount(bobBstAnswer.getId(), 2);
-        userRepository.adjustReputation(bob.getId(), 25);
+        userRepository.adjustReputation(bob.getId(), 10);
+
+        Comment comment = new Comment();
+        comment.setBodyMd("Same doubt came in today's lab session!");
+        comment.setAuthor(bob);
+        comment.setQuestion(bstQuestion);
+        commentRepository.save(comment);
 
         // Carol: one answer with two upvotes -> 10.
         Answer carolSqlAnswer = answer(carol, sqlQuestion, "Check whether student_id is unique in enrollments. If the course table also joins in, duplicates multiply further.");

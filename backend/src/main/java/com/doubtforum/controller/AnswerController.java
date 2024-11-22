@@ -2,6 +2,7 @@ package com.doubtforum.controller;
 
 import com.doubtforum.dto.AnswerRequest;
 import com.doubtforum.dto.AnswerResponse;
+import com.doubtforum.dto.VoteRequest;
 import com.doubtforum.security.CurrentUser;
 import com.doubtforum.service.AnswerService;
 import com.doubtforum.service.VoteService;
@@ -37,6 +38,13 @@ public class AnswerController {
     @PostMapping("/api/answers/{id}/upvote")
     public AnswerResponse upvote(@PathVariable Long id, Authentication authentication) {
         return voteService.toggleUpvote(id, CurrentUser.idOrNull(authentication));
+    }
+
+    @PostMapping("/api/answers/{id}/vote")
+    public AnswerResponse vote(@PathVariable Long id,
+                               @Valid @RequestBody VoteRequest request,
+                               Authentication authentication) {
+        return voteService.voteOnAnswer(id, CurrentUser.idOrNull(authentication), request.value());
     }
 
     @PatchMapping("/api/questions/{qId}/accept/{aId}")

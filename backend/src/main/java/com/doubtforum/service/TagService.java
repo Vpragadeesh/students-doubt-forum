@@ -1,6 +1,8 @@
 package com.doubtforum.service;
 
+import com.doubtforum.dto.TagResponse;
 import com.doubtforum.entity.Tag;
+import com.doubtforum.repository.QuestionRepository;
 import com.doubtforum.repository.TagRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,9 +17,18 @@ import java.util.Map;
 public class TagService {
 
     private final TagRepository tagRepository;
+    private final QuestionRepository questionRepository;
 
-    public TagService(TagRepository tagRepository) {
+    public TagService(TagRepository tagRepository, QuestionRepository questionRepository) {
         this.tagRepository = tagRepository;
+        this.questionRepository = questionRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<TagResponse> listTagsWithCounts() {
+        return tagRepository.findAllByOrderByNameAsc().stream()
+                .map(tag -> TagResponse.from(tag, questionRepository.countByTagId(tag.getId())))
+                .toList();
     }
 
     @Transactional

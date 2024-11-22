@@ -2,7 +2,9 @@ package com.doubtforum.service;
 
 import com.doubtforum.dto.AnswerRequest;
 import com.doubtforum.dto.AnswerResponse;
+import com.doubtforum.dto.CommentResponse;
 import com.doubtforum.entity.Answer;
+import com.doubtforum.entity.AnswerVote;
 import com.doubtforum.entity.Question;
 import com.doubtforum.entity.User;
 import com.doubtforum.exception.FieldValidationException;
@@ -10,6 +12,7 @@ import com.doubtforum.exception.ForbiddenActionException;
 import com.doubtforum.exception.ResourceNotFoundException;
 import com.doubtforum.repository.AnswerRepository;
 import com.doubtforum.repository.AnswerVoteRepository;
+import com.doubtforum.repository.CommentRepository;
 import com.doubtforum.repository.QuestionRepository;
 import com.doubtforum.repository.UserRepository;
 import jakarta.persistence.EntityManager;
@@ -17,8 +20,6 @@ import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -29,16 +30,19 @@ public class AnswerService {
     private final AnswerVoteRepository answerVoteRepository;
     private final QuestionRepository questionRepository;
     private final UserRepository userRepository;
+    private final CommentRepository commentRepository;
 
     @PersistenceContext
     private EntityManager entityManager;
 
     public AnswerService(AnswerRepository answerRepository, AnswerVoteRepository answerVoteRepository,
-                         QuestionRepository questionRepository, UserRepository userRepository) {
+                         QuestionRepository questionRepository, UserRepository userRepository,
+                         CommentRepository commentRepository) {
         this.answerRepository = answerRepository;
         this.answerVoteRepository = answerVoteRepository;
         this.questionRepository = questionRepository;
         this.userRepository = userRepository;
+        this.commentRepository = commentRepository;
     }
 
     @Transactional
@@ -48,27 +52,12 @@ public class AnswerService {
         User author = userRepository.findById(authorId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        Answer parent = null;
-        if (request.parentAnswerId() != null) {
-            parent = answerRepository.findById(request.parentAnswerId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Parent answer not found"));
-            if (!parent.getQuestion().getId().equals(questionId)) {
-                throw new FieldValidationException(Map.of(
-                        "parentAnswerId", "Parent answer belongs to a different question"));
-            }
-            if (parent.getParentAnswer() != null) {
-                throw new FieldValidationException(Map.of(
-                        "parentAnswerId", "Replies can only be added to a top-level answer"));
-            }
-        }
-
         Answer answer = new Answer();
         answer.setBodyMd(request.bodyMd());
         answer.setQuestion(question);
         answer.setAuthor(author);
-        answer.setParentAnswer(parent);
         Answer saved = answerRepository.save(answer);
-        return AnswerResponse.from(saved, false, List.of());
+        return AnswerResponse.from(saved, null, List.of());
     }
 
     @Transactional
@@ -86,18 +75,14 @@ public class AnswerService {
             throw new FieldValidationException(Map.of(
                     "answerId", "Answer belongs to a different question"));
         }
-        if (answer.getParentAnswer() != null) {
-            throw new FieldValidationException(Map.of(
-                    "answerId", "Only a top-level answer can be accepted"));
-        }
         if (answer.getAuthor().getId().equals(currentUserId)) {
             throw new ForbiddenActionException("You cannot accept your own answer");
         }
 
         var previous = answerRepository.findByQuestionIdAndIsAcceptedTrue(questionId);
         if (previous.isPresent() && previous.get().getId().equals(answerId)) {
-            boolean upvoted = isUpvotedBy(answer, currentUserId);
-            return AnswerResponse.from(answer, upvoted, List.of());
+            return AnswerResponse.from(answer, userVoteOf(answer.getId(), currentUserId),
+                    commentsOf(answer.getId()));
         }
         if (previous.isPresent()) {
             Answer previousAnswer = previous.get();
@@ -111,8 +96,8 @@ public class AnswerService {
         entityManager.clear();
         Answer reloaded = answerRepository.findById(answerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Answer not found"));
-        boolean upvoted = isUpvotedBy(reloaded, currentUserId);
-        return AnswerResponse.from(reloaded, upvoted, List.of());
+        return AnswerResponse.from(reloaded, userVoteOf(reloaded.getId(), currentUserId),
+                commentsOf(reloaded.getId()));
     }
 
     @Transactional(readOnly = true)
@@ -120,29 +105,24 @@ public class AnswerService {
         if (!questionRepository.existsById(questionId)) {
             throw new ResourceNotFoundException("Question not found");
         }
-        List<Answer> all = answerRepository.findByQuestionIdOrderByCreatedAtAsc(questionId);
-        Map<Long, List<Answer>> repliesByParentId = new LinkedHashMap<>();
-        List<Answer> topLevel = new ArrayList<>();
-        for (Answer answer : all) {
-            if (answer.getParentAnswer() == null) {
-                topLevel.add(answer);
-            } else {
-                repliesByParentId.computeIfAbsent(answer.getParentAnswer().getId(), k -> new ArrayList<>())
-                        .add(answer);
-            }
-        }
-        List<AnswerResponse> result = new ArrayList<>();
-        for (Answer top : topLevel) {
-            List<AnswerResponse> replies = repliesByParentId.getOrDefault(top.getId(), List.of()).stream()
-                    .map(reply -> AnswerResponse.from(reply, isUpvotedBy(reply, currentUserIdOrNull), List.of()))
-                    .toList();
-            result.add(AnswerResponse.from(top, isUpvotedBy(top, currentUserIdOrNull), replies));
-        }
-        return result;
+        return answerRepository.findByQuestionIdOrderByCreatedAtAsc(questionId).stream()
+                .map(answer -> AnswerResponse.from(answer, userVoteOf(answer.getId(), currentUserIdOrNull),
+                        commentsOf(answer.getId())))
+                .toList();
     }
 
-    private boolean isUpvotedBy(Answer answer, Long currentUserIdOrNull) {
-        return currentUserIdOrNull != null
-                && answerVoteRepository.existsByAnswerIdAndUserId(answer.getId(), currentUserIdOrNull);
+    private Integer userVoteOf(Long answerId, Long currentUserIdOrNull) {
+        if (currentUserIdOrNull == null) {
+            return null;
+        }
+        return answerVoteRepository.findByAnswerIdAndUserId(answerId, currentUserIdOrNull)
+                .map(AnswerVote::getValue)
+                .orElse(null);
+    }
+
+    private List<CommentResponse> commentsOf(Long answerId) {
+        return commentRepository.findByAnswerIdOrderByCreatedAtAsc(answerId).stream()
+                .map(CommentResponse::from)
+                .toList();
     }
 }

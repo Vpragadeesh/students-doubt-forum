@@ -50,10 +50,12 @@ class AnswerControllerTest {
                 .andExpect(jsonPath("$.bodyMd").value("Use inorder traversal"))
                 .andExpect(jsonPath("$.author.email").doesNotExist())
                 .andExpect(jsonPath("$.questionId").value((int) questionId))
-                .andExpect(jsonPath("$.parentAnswerId").value(nullValue()))
+                .andExpect(jsonPath("$.userVote").value(nullValue()))
+                .andExpect(jsonPath("$.verified").value(false))
+                .andExpect(jsonPath("$.author.role").value("STUDENT"))
                 .andExpect(jsonPath("$.upvoteCount").value(0))
                 .andExpect(jsonPath("$.isAccepted").value(false))
-                .andExpect(jsonPath("$.replies").isEmpty());
+                .andExpect(jsonPath("$.comments").isEmpty());
 
         mockMvc.perform(get("/api/questions/" + questionId))
                 .andExpect(status().isOk())
@@ -63,82 +65,6 @@ class AnswerControllerTest {
                 .andExpect(jsonPath("$.answers[0].author.email").doesNotExist())
                 .andExpect(jsonPath("$.author.email").doesNotExist())
                 .andExpect(jsonPath("$.answers[0].upvotedByMe").value(false));
-    }
-
-    @Test
-    void replyNestsUnderTopLevelAnswer() throws Exception {
-        String asker = registerAndToken("asker-b@test.edu");
-        String answerer = registerAndToken("answerer-b@test.edu");
-        long questionId = createQuestion(asker, "Nested question beta");
-
-        long topId = createAnswer(answerer, questionId, "Top level solution", null);
-
-        mockMvc.perform(post("/api/questions/" + questionId + "/answers")
-                        .header("Authorization", "Bearer " + asker)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
-                                "bodyMd", "Thanks, this follow-up helped",
-                                "parentAnswerId", topId))))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.parentAnswerId").value((int) topId));
-
-        mockMvc.perform(get("/api/questions/" + questionId))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.answerCount").value(2))
-                .andExpect(jsonPath("$.answers.length()").value(1))
-                .andExpect(jsonPath("$.answers[0].replies.length()").value(1))
-                .andExpect(jsonPath("$.answers[0].replies[0].bodyMd")
-                        .value("Thanks, this follow-up helped"));
-    }
-
-    @Test
-    void replyToReplyReturns400() throws Exception {
-        String asker = registerAndToken("asker-c@test.edu");
-        String answerer = registerAndToken("answerer-c@test.edu");
-        long questionId = createQuestion(asker, "Depth question gamma");
-
-        long topId = createAnswer(answerer, questionId, "Top answer", null);
-        long replyId = createAnswer(asker, questionId, "First reply", topId);
-
-        mockMvc.perform(post("/api/questions/" + questionId + "/answers")
-                        .header("Authorization", "Bearer " + answerer)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
-                                "bodyMd", "Reply to a reply",
-                                "parentAnswerId", replyId))))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void parentFromAnotherQuestionReturns400() throws Exception {
-        String asker = registerAndToken("asker-d@test.edu");
-        String answerer = registerAndToken("answerer-d@test.edu");
-        long firstQuestionId = createQuestion(asker, "First question delta");
-        long secondQuestionId = createQuestion(asker, "Second question delta");
-        long foreignAnswerId = createAnswer(answerer, firstQuestionId, "Answer on first", null);
-
-        mockMvc.perform(post("/api/questions/" + secondQuestionId + "/answers")
-                        .header("Authorization", "Bearer " + answerer)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
-                                "bodyMd", "Wrong question reply",
-                                "parentAnswerId", foreignAnswerId))))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void unknownParentReturns404() throws Exception {
-        String asker = registerAndToken("asker-e@test.edu");
-        String answerer = registerAndToken("answerer-e@test.edu");
-        long questionId = createQuestion(asker, "Parent missing question");
-
-        mockMvc.perform(post("/api/questions/" + questionId + "/answers")
-                        .header("Authorization", "Bearer " + answerer)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of(
-                                "bodyMd", "Orphan reply",
-                                "parentAnswerId", 999999))))
-                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -177,20 +103,6 @@ class AnswerControllerTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
-    }
-
-    private long createAnswer(String token, long questionId, String body, Long parentId) throws Exception {
-        Map<String, Object> payload = parentId == null
-                ? Map.of("bodyMd", body)
-                : Map.of("bodyMd", body, "parentAnswerId", parentId);
-        MvcResult result = mockMvc.perform(post("/api/questions/" + questionId + "/answers")
-                        .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(payload)))
-                .andExpect(status().isCreated())
-                .andReturn();
-        JsonNode node = objectMapper.readTree(result.getResponse().getContentAsString());
-        return node.get("id").asLong();
     }
 
     private String registerAndToken(String email) throws Exception {

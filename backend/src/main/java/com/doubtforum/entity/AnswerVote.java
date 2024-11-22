@@ -37,6 +37,10 @@ public class AnswerVote {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    /** +1 upvote, -1 downvote. (Column named vote_value: VALUE is an SQL keyword.) */
+    @Column(name = "vote_value", nullable = false)
+    private int value = 1;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

@@ -51,6 +51,18 @@ public class Question {
     )
     private Set<Tag> tags = new LinkedHashSet<>();
 
+    @Column(name = "course_code")
+    private String courseCode;
+
+    @Column
+    private String semester;
+
+    @Column(name = "vote_score", nullable = false)
+    private int voteScore = 0;
+
+    @Column(name = "view_count", nullable = false)
+    private int viewCount = 0;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
