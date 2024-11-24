@@ -1,9 +1,12 @@
 package com.doubtforum.service;
 
+import com.doubtforum.dto.AnswerResponse;
+import com.doubtforum.dto.QuestionResponse;
 import com.doubtforum.dto.UserProfileResponse;
 import com.doubtforum.entity.User;
 import com.doubtforum.exception.ResourceNotFoundException;
 import com.doubtforum.repository.AnswerRepository;
+import com.doubtforum.repository.CommentRepository;
 import com.doubtforum.repository.QuestionRepository;
 import com.doubtforum.repository.UserRepository;
 import org.springframework.data.domain.Page;
@@ -21,12 +24,17 @@ public class UserService {
     private final UserRepository userRepository;
     private final QuestionRepository questionRepository;
     private final AnswerRepository answerRepository;
+    private final QuestionService questionService;
+    private final CommentRepository commentRepository;
 
     public UserService(UserRepository userRepository, QuestionRepository questionRepository,
-                       AnswerRepository answerRepository) {
+                       AnswerRepository answerRepository, QuestionService questionService,
+                       CommentRepository commentRepository) {
         this.userRepository = userRepository;
         this.questionRepository = questionRepository;
         this.answerRepository = answerRepository;
+        this.questionService = questionService;
+        this.commentRepository = commentRepository;
     }
 
     @Transactional(readOnly = true)
@@ -42,6 +50,29 @@ public class UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         return toProfile(user);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<QuestionResponse> recentQuestions(Long userId, Pageable pageable) {
+        if (!userRepository.existsById(userId)) {
+            throw new ResourceNotFoundException("User not found");
+        }
+        return questionRepository.findByAuthorIdOrderByCreatedAtDesc(userId, pageable)
+                .map(question -> questionService.toResponse(question, null));
+    }
+
+    @Transactional(readOnly = true)
+    public List<AnswerResponse> recentAnswers(Long userId) {
+        if (!userRepository.existsById(userId)) {
+            throw new ResourceNotFoundException("User not found");
+        }
+        return answerRepository.findByAuthorIdOrderByCreatedAtDesc(userId).stream()
+                .limit(20)
+                .map(answer -> AnswerResponse.from(answer, null,
+                        commentRepository.findByAnswerIdOrderByCreatedAtAsc(answer.getId()).stream()
+                                .map(com.doubtforum.dto.CommentResponse::from)
+                                .toList()))
+                .toList();
     }
 
     static List<String> badgesFor(long questionCount, long answerCount, long acceptedCount, int reputation) {

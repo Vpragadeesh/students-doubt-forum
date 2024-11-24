@@ -19,6 +19,8 @@ public interface AnswerRepository extends JpaRepository<Answer, Long> {
 
     long countByAuthorId(Long authorId);
 
+    List<Answer> findByAuthorIdOrderByCreatedAtDesc(Long authorId);
+
     Optional<Answer> findByQuestionIdAndIsAcceptedTrue(Long questionId);
 
     long countByAuthorIdAndIsAcceptedTrue(Long authorId);

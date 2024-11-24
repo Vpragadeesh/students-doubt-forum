@@ -1,5 +1,6 @@
 package com.doubtforum.controller;
 
+import com.doubtforum.dto.AnswerResponse;
 import com.doubtforum.dto.QuestionResponse;
 import com.doubtforum.dto.UserProfileResponse;
 import com.doubtforum.security.CurrentUser;
@@ -50,5 +51,19 @@ public class UserController {
     @GetMapping("/{id}")
     public UserProfileResponse profile(@PathVariable Long id) {
         return userService.getProfile(id);
+    }
+
+    @GetMapping("/{id}/questions")
+    public Page<QuestionResponse> questions(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        int cappedSize = Math.max(1, Math.min(size, 100));
+        return userService.recentQuestions(id, PageRequest.of(page, cappedSize, Sort.unsorted()));
+    }
+
+    @GetMapping("/{id}/answers")
+    public java.util.List<AnswerResponse> answers(@PathVariable Long id) {
+        return userService.recentAnswers(id);
     }
 }

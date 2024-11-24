@@ -30,7 +30,7 @@ public class LeaderboardService {
         int rank = 1;
         for (User user : users) {
             long accepted = answerRepository.countByAuthorIdAndIsAcceptedTrue(user.getId());
-            result.add(new LeaderboardEntryResponse(rank++, user.getName(), user.getReputation(), accepted));
+            result.add(new LeaderboardEntryResponse(user.getId(), rank++, user.getName(), user.getReputation(), accepted));
         }
         return result;
     }
