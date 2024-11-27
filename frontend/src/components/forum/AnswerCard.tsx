@@ -1,51 +1,35 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { AnswerResponse } from '../../api/types'
-import { MarkdownEditor } from './MarkdownEditor'
+import { CommentSection } from './CommentSection'
 import { MarkdownRenderer } from './MarkdownRenderer'
+import { VoteButtons } from './VoteButtons'
 
 interface AnswerCardProps {
   answer: AnswerResponse
   questionAuthorId: number
   currentUserId: number | null
-  onUpvote: (answer: AnswerResponse) => void
-  onAccept: (answer: AnswerResponse) => void
-  onReply: (parent: AnswerResponse, bodyMd: string) => Promise<void>
-  depth: number
+  onVote: (answer: AnswerResponse, value: 1 | -1) => Promise<void>
+  onAccept: (answer: AnswerResponse) => Promise<void>
+  onAddComment: (answerId: number, bodyMd: string) => Promise<void>
 }
 
 export function AnswerCard({
   answer,
   questionAuthorId,
   currentUserId,
-  onUpvote,
+  onVote,
   onAccept,
-  onReply,
-  depth,
+  onAddComment,
 }: AnswerCardProps) {
-  const [showReply, setShowReply] = useState(false)
-  const [replyBody, setReplyBody] = useState('')
-  const [replySubmitting, setReplySubmitting] = useState(false)
-  const [upvotePending, setUpvotePending] = useState(false)
   const [acceptPending, setAcceptPending] = useState(false)
-
   const isOwnAnswer = currentUserId !== null && currentUserId === answer.author.id
-  const canUpvote = currentUserId !== null && !isOwnAnswer
+  const canVote = currentUserId !== null && !isOwnAnswer
   const canAccept =
     currentUserId !== null &&
     currentUserId === questionAuthorId &&
     currentUserId !== answer.author.id &&
-    !answer.parentAnswerId &&
     !answer.isAccepted
-
-  const handleUpvoteClick = async () => {
-    if (upvotePending) return
-    setUpvotePending(true)
-    try {
-      await onUpvote(answer)
-    } finally {
-      setUpvotePending(false)
-    }
-  }
 
   const handleAcceptClick = async () => {
     if (acceptPending) return
@@ -57,126 +41,72 @@ export function AnswerCard({
     }
   }
 
-  const handleReplySubmit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (!replyBody.trim()) return
-    setReplySubmitting(true)
-    try {
-      await onReply(answer, replyBody.trim())
-      setReplyBody('')
-      setShowReply(false)
-    } catch {
-      // The page shows an error toast; keep the reply box open.
-    } finally {
-      setReplySubmitting(false)
-    }
-  }
-
   return (
     <article
       className={
         answer.isAccepted
-          ? 'rounded-xl border border-emerald-300 bg-emerald-50 p-4 shadow-sm'
-          : 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm'
+          ? 'rounded-lg border border-emerald-400 bg-emerald-50/60 p-4'
+          : 'rounded-lg border border-slate-200 bg-white p-4'
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-sm text-slate-600">
-          <span className="font-semibold text-slate-900">{answer.author.name}</span>
-          {' · '}
-          {answer.author.reputation} rep
-          {' · '}
-          {new Date(answer.createdAt).toLocaleString()}
-        </div>
-        {answer.isAccepted && (
-          <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-semibold text-white">
-            Accepted solution
-          </span>
-        )}
-      </div>
+      <div className="flex gap-3">
+        <VoteButtons
+          score={answer.upvoteCount}
+          userVote={answer.userVote}
+          disabled={!canVote}
+          onVote={(value) => onVote(answer, value)}
+        />
+        <div className="min-w-0 flex-1">
+          <MarkdownRenderer content={answer.bodyMd} />
 
-      <div className="mt-2">
-        <MarkdownRenderer content={answer.bodyMd} />
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {canUpvote ? (
-          <button
-            type="button"
-            disabled={upvotePending}
-            onClick={handleUpvoteClick}
-            className={
-              answer.upvotedByMe
-                ? 'rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700'
-                : 'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-blue-400'
-            }
-          >
-            ▲ {answer.upvoteCount}
-          </button>
-        ) : (
-          <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-600">
-            ▲ {answer.upvoteCount}
-          </span>
-        )}
-        {canAccept && (
-          <button
-            type="button"
-            disabled={acceptPending}
-            onClick={handleAcceptClick}
-            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-          >
-            {acceptPending ? 'Accepting…' : 'Mark as Accepted'}
-          </button>
-        )}
-        {depth === 0 && currentUserId !== null && (
-          <button
-            type="button"
-            onClick={() => setShowReply((open) => !open)}
-            className="rounded-lg px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-50"
-          >
-            Reply
-          </button>
-        )}
-      </div>
-
-      {showReply && (
-        <form onSubmit={handleReplySubmit} className="mt-3 space-y-2">
-          <MarkdownEditor value={replyBody} onChange={setReplyBody} label="Your reply" />
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              disabled={replySubmitting || !replyBody.trim()}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-            >
-              {replySubmitting ? 'Posting…' : 'Post reply'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowReply(false)}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700"
-            >
-              Cancel
-            </button>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {answer.isAccepted && (
+              <span className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-1 text-xs font-semibold text-white">
+                ✓ Accepted solution
+              </span>
+            )}
+            {answer.verified && (
+              <span className="rounded bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-800">
+                Verified by teacher
+              </span>
+            )}
+            {canAccept && (
+              <button
+                type="button"
+                disabled={acceptPending}
+                onClick={handleAcceptClick}
+                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+              >
+                {acceptPending ? 'Accepting…' : 'Mark as Accepted'}
+              </button>
+            )}
           </div>
-        </form>
-      )}
 
-      {answer.replies.length > 0 && (
-        <div className="mt-4 space-y-3 border-l-2 border-slate-200 pl-4">
-          {answer.replies.map((reply) => (
-            <AnswerCard
-              key={reply.id}
-              answer={reply}
-              questionAuthorId={questionAuthorId}
-              currentUserId={currentUserId}
-              onUpvote={onUpvote}
-              onAccept={onAccept}
-              onReply={onReply}
-              depth={depth + 1}
-            />
-          ))}
+          <div className="mt-3 flex justify-end">
+            <div className="rounded-md bg-sky-50 px-3 py-2 text-sm text-slate-600">
+              <div>
+                answered{' '}
+                <Link to={`/users/${answer.author.id}`} className="font-medium text-blue-700 hover:underline">
+                  {answer.author.name}
+                </Link>{' '}
+                <span className="font-semibold text-slate-700">{answer.author.reputation}</span>
+                {answer.author.role === 'TEACHER' && (
+                  <span className="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                    Teacher
+                  </span>
+                )}
+              </div>
+              <div className="text-xs text-slate-400">{new Date(answer.createdAt).toLocaleString()}</div>
+            </div>
+          </div>
         </div>
-      )}
+      </div>
+
+      <CommentSection
+        comments={answer.comments}
+        currentUserId={currentUserId}
+        onAdd={(bodyMd) => onAddComment(answer.id, bodyMd)}
+      />
     </article>
   )
 }

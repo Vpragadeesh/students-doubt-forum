@@ -1,20 +1,16 @@
 import { apiClient } from './client'
 import type { AnswerResponse } from './types'
 
-export async function createAnswer(
-  questionId: number,
-  bodyMd: string,
-  parentAnswerId?: number | null,
-): Promise<AnswerResponse> {
+export async function createAnswer(questionId: number, bodyMd: string): Promise<AnswerResponse> {
   const response = await apiClient.post<AnswerResponse>(
     `/api/questions/${questionId}/answers`,
-    { bodyMd, parentAnswerId: parentAnswerId ?? null },
+    { bodyMd },
   )
   return response.data
 }
 
-export async function upvoteAnswer(answerId: number): Promise<AnswerResponse> {
-  const response = await apiClient.post<AnswerResponse>(`/api/answers/${answerId}/upvote`)
+export async function voteAnswer(answerId: number, value: 1 | -1): Promise<AnswerResponse> {
+  const response = await apiClient.post<AnswerResponse>(`/api/answers/${answerId}/vote`, { value })
   return response.data
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getLeaderboard } from '../api/leaderboard'
 import { getErrorMessage } from '../api/client'
 import type { LeaderboardEntry } from '../api/types'
@@ -57,7 +58,11 @@ export function LeaderboardPage() {
               {entries.map((entry) => (
                 <tr key={entry.rank} className="border-b border-slate-100 last:border-0">
                   <td className="px-4 py-3 font-semibold text-slate-900">#{entry.rank}</td>
-                  <td className="px-4 py-3 text-slate-800">{entry.name}</td>
+                  <td className="px-4 py-3 text-slate-800">
+                    <Link to={`/users/${entry.id}`} className="text-blue-800 hover:underline">
+                      {entry.name}
+                    </Link>
+                  </td>
                   <td className="px-4 py-3 text-slate-700">{entry.acceptedAnswerCount}</td>
                   <td className="px-4 py-3 text-right font-semibold text-slate-900">
                     {entry.reputation}

@@ -3,6 +3,7 @@ export interface User {
   name: string
   email: string
   reputation: number
+  role: string
 }
 
 /** Public author shape in question/answer payloads (no email). */
@@ -10,12 +11,22 @@ export interface PublicUser {
   id: number
   name: string
   reputation: number
+  role: string
 }
 
 export interface Tag {
   id: number
   name: string
   slug: string
+  description: string | null
+  questionCount: number
+}
+
+export interface CommentResponse {
+  id: number
+  bodyMd: string
+  author: PublicUser
+  createdAt: string
 }
 
 export interface AnswerResponse {
@@ -23,11 +34,12 @@ export interface AnswerResponse {
   bodyMd: string
   author: PublicUser
   questionId: number
-  parentAnswerId: number | null
   upvoteCount: number
   isAccepted: boolean
   upvotedByMe: boolean
-  replies: AnswerResponse[]
+  userVote: number | null
+  verified: boolean
+  comments: CommentResponse[]
   createdAt: string
 }
 
@@ -40,6 +52,13 @@ export interface QuestionListItem {
   answerCount: number
   acceptedAnswerId: number | null
   answers: AnswerResponse[]
+  comments: CommentResponse[]
+  voteScore: number
+  userVote: number | null
+  viewCount: number
+  bookmarked: boolean
+  courseCode: string | null
+  semester: string | null
   createdAt: string
   updatedAt: string
 }
@@ -61,10 +80,23 @@ export interface AuthResponse {
 }
 
 export interface LeaderboardEntry {
+  id: number
   rank: number
   name: string
   reputation: number
   acceptedAnswerCount: number
+}
+
+export interface UserProfile {
+  id: number
+  name: string
+  role: string
+  reputation: number
+  questionCount: number
+  answerCount: number
+  acceptedCount: number
+  badges: string[]
+  createdAt: string | null
 }
 
 export interface ApiErrorBody {

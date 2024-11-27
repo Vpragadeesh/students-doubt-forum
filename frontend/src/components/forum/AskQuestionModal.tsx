@@ -19,6 +19,19 @@ interface SelectedTag {
   name: string
 }
 
+const DOUBT_TYPES = ['Concept', 'Homework Help', 'Lab Error', 'Exam Prep'] as const
+
+const TEMPLATES: Record<(typeof DOUBT_TYPES)[number], string> = {
+  Concept:
+    '## What I understood so far\n\n...\n\n## Where I got stuck\n\n...\n\n## My current attempt\n\n```java\n// code\n```\n',
+  'Homework Help':
+    '## Question\n\n...\n\n## What I tried\n\n...\n\n## Where my answer differs\n\n...\n',
+  'Lab Error':
+    '## Goal of the lab\n\n...\n\n## Error / output I got\n\n```\npaste the error here\n```\n\n## Code I wrote\n\n```java\n// code\n```\n',
+  'Exam Prep':
+    '## Topic\n\n...\n\n## My answer outline\n\n...\n\n## What needs checking\n\n...\n',
+}
+
 function slugify(value: string): string {
   return value
     .trim()
@@ -32,6 +45,9 @@ function slugify(value: string): string {
 export function AskQuestionModal({ isOpen, onClose, onSaved, initial }: AskQuestionModalProps) {
   const [title, setTitle] = useState('')
   const [bodyMd, setBodyMd] = useState('')
+  const [doubtType, setDoubtType] = useState<(typeof DOUBT_TYPES)[number]>('Concept')
+  const [courseCode, setCourseCode] = useState('')
+  const [semester, setSemester] = useState('')
   const [existingTags, setExistingTags] = useState<Tag[]>([])
   const [selectedTags, setSelectedTags] = useState<SelectedTag[]>([])
   const [newTagInput, setNewTagInput] = useState('')
@@ -45,6 +61,9 @@ export function AskQuestionModal({ isOpen, onClose, onSaved, initial }: AskQuest
     }
     setTitle(initial?.title ?? '')
     setBodyMd(initial?.bodyMd ?? '')
+    setDoubtType('Concept')
+    setCourseCode(initial?.courseCode ?? '')
+    setSemester(initial?.semester ?? '')
     setSelectedTags(initial?.tags.map((tag) => ({ slug: tag.slug, name: tag.name })) ?? [])
     setNewTagInput('')
     setFieldErrors({})
@@ -61,6 +80,17 @@ export function AskQuestionModal({ isOpen, onClose, onSaved, initial }: AskQuest
       cancelled = true
     }
   }, [isOpen, initial])
+
+  const chooseDoubtType = (type: (typeof DOUBT_TYPES)[number]) => {
+    setDoubtType(type)
+    const template = TEMPLATES[type]
+    if (bodyMd.trim() && bodyMd.trim() !== template.trim()) {
+      if (!window.confirm('Replace the current details with this template?')) {
+        return
+      }
+    }
+    setBodyMd(template)
+  }
 
   const toggleTag = (tag: Tag) => {
     setSelectedTags((current) =>
@@ -106,6 +136,8 @@ export function AskQuestionModal({ isOpen, onClose, onSaved, initial }: AskQuest
       title: title.trim(),
       bodyMd,
       tags: selectedTags.map((tag) => tag.slug),
+      courseCode: courseCode.trim() || undefined,
+      semester: semester.trim() || undefined,
     }
     try {
       const saved = initial
@@ -137,6 +169,52 @@ export function AskQuestionModal({ isOpen, onClose, onSaved, initial }: AskQuest
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
           />
         </FormField>
+
+        <div>
+          <span className="mb-1 block text-sm font-medium text-slate-700">Doubt type</span>
+          <div className="flex flex-wrap gap-2">
+            {DOUBT_TYPES.map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => chooseDoubtType(type)}
+                className={
+                  doubtType === type
+                    ? 'rounded-full bg-orange-600 px-3 py-1 text-sm font-medium text-white'
+                    : 'rounded-full border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 hover:border-orange-400'
+                }
+              >
+                {type}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            Picking a type inserts a starter template into Details.
+          </p>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField label="Course code (optional)" htmlFor="question-course">
+            <input
+              id="question-course"
+              type="text"
+              value={courseCode}
+              onChange={(event) => setCourseCode(event.target.value)}
+              placeholder="e.g. CS301"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+            />
+          </FormField>
+          <FormField label="Semester (optional)" htmlFor="question-semester">
+            <input
+              id="question-semester"
+              type="text"
+              value={semester}
+              onChange={(event) => setSemester(event.target.value)}
+              placeholder="e.g. Sem 5"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+            />
+          </FormField>
+        </div>
 
         <div>
           <MarkdownEditor value={bodyMd} onChange={setBodyMd} label="Details" />

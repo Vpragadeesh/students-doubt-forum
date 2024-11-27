@@ -1,43 +1,59 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { acceptAnswer, createAnswer, upvoteAnswer } from '../api/answers'
+import { acceptAnswer, createAnswer, voteAnswer } from '../api/answers'
+import { createAnswerComment, createQuestionComment } from '../api/comments'
 import { getErrorMessage } from '../api/client'
-import { getQuestion } from '../api/questions'
+import { getQuestion, toggleBookmark, voteQuestion } from '../api/questions'
 import type { AnswerResponse, QuestionDetail } from '../api/types'
 import { AnswerCard } from '../components/forum/AnswerCard'
 import { AskQuestionModal } from '../components/forum/AskQuestionModal'
+import { CommentSection } from '../components/forum/CommentSection'
 import { MarkdownEditor } from '../components/forum/MarkdownEditor'
 import { MarkdownRenderer } from '../components/forum/MarkdownRenderer'
+import { TagPill } from '../components/forum/TagPill'
+import { VoteButtons } from '../components/forum/VoteButtons'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 
-function replaceAnswer(
-  answers: AnswerResponse[],
-  updated: AnswerResponse,
-): AnswerResponse[] {
-  return answers.map((answer) => {
-    if (answer.id === updated.id) {
-      return { ...updated, replies: answer.replies }
-    }
-    return { ...answer, replies: replaceAnswer(answer.replies, updated) }
-  })
+function contribution(value: number | null): number {
+  if (value === 1) return 5
+  if (value === -1) return -2
+  return 0
 }
 
-function toggleAnswerVote(
+function findAnswer(answers: AnswerResponse[], answerId: number): AnswerResponse | null {
+  for (const answer of answers) {
+    if (answer.id === answerId) return answer
+  }
+  return null
+}
+
+function replaceAnswer(answers: AnswerResponse[], updated: AnswerResponse): AnswerResponse[] {
+  return answers.map((answer) =>
+    answer.id === updated.id ? { ...updated, comments: answer.comments } : answer,
+  )
+}
+
+function applyOptimisticAnswerVote(
   answers: AnswerResponse[],
   answerId: number,
+  value: 1 | -1,
 ): AnswerResponse[] {
   return answers.map((answer) => {
-    if (answer.id === answerId) {
-      const delta = answer.upvotedByMe ? -1 : 1
-      return {
-        ...answer,
-        upvotedByMe: !answer.upvotedByMe,
-        upvoteCount: Math.max(0, answer.upvoteCount + delta),
-        author: { ...answer.author, reputation: answer.author.reputation + delta * 5 },
-      }
+    if (answer.id !== answerId) return answer
+    const oldValue = answer.userVote ?? 0
+    const newValue: number | null = oldValue === value ? null : value
+    const scoreDelta = (newValue ?? 0) - oldValue
+    return {
+      ...answer,
+      userVote: newValue,
+      upvotedByMe: newValue === 1,
+      upvoteCount: answer.upvoteCount + scoreDelta,
+      author: {
+        ...answer.author,
+        reputation: answer.author.reputation + contribution(newValue) - contribution(oldValue),
+      },
     }
-    return { ...answer, replies: toggleAnswerVote(answer.replies, answerId) }
   })
 }
 
@@ -53,6 +69,7 @@ export function QuestionDetailPage() {
   const [answerBody, setAnswerBody] = useState('')
   const [answerSubmitting, setAnswerSubmitting] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
+  const [bookmarkPending, setBookmarkPending] = useState(false)
 
   const loadQuestion = useCallback(async () => {
     try {
@@ -74,24 +91,89 @@ export function QuestionDetailPage() {
     void loadQuestion()
   }, [loadQuestion])
 
-  const handleUpvote = async (answer: AnswerResponse) => {
+  const handleQuestionVote = async (value: 1 | -1) => {
+    if (!question) return
+    const snapshot = question
+    const oldValue = question.userVote ?? 0
+    const newValue: number | null = oldValue === value ? null : value
+    setQuestion({
+      ...question,
+      userVote: newValue,
+      voteScore: question.voteScore + (newValue ?? 0) - oldValue,
+      author: {
+        ...question.author,
+        reputation:
+          question.author.reputation + contribution(newValue) - contribution(oldValue),
+      },
+    })
+    try {
+      const updated = await voteQuestion(questionId, value)
+      setQuestion((current) =>
+        current
+          ? {
+              ...current,
+              voteScore: updated.voteScore,
+              userVote: updated.userVote,
+              author: updated.author,
+            }
+          : current,
+      )
+    } catch (error) {
+      setQuestion(snapshot)
+      showToast(getErrorMessage(error, 'Could not update your vote'), 'error')
+    }
+  }
+
+  const handleToggleBookmark = async () => {
+    if (!question || bookmarkPending) return
+    setBookmarkPending(true)
+    try {
+      const bookmarked = await toggleBookmark(questionId)
+      setQuestion((current) => (current ? { ...current, bookmarked } : current))
+      showToast(bookmarked ? 'Bookmarked for revision' : 'Bookmark removed', 'success')
+    } catch (error) {
+      showToast(getErrorMessage(error, 'Could not update bookmark'), 'error')
+    } finally {
+      setBookmarkPending(false)
+    }
+  }
+
+  const handleShare = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      showToast('Link copied to clipboard', 'success')
+    } catch {
+      showToast('Copy the URL from your address bar to share', 'info')
+    }
+  }
+
+  const handleAnswerVote = async (answer: AnswerResponse, value: 1 | -1) => {
+    const snapshotAnswer = findAnswer(question?.answers ?? [], answer.id)
     if (question) {
-      setQuestion({ ...question, answers: toggleAnswerVote(question.answers, answer.id) })
+      setQuestion({
+        ...question,
+        answers: applyOptimisticAnswerVote(question.answers, answer.id, value),
+      })
     }
     try {
-      const updated = await upvoteAnswer(answer.id)
+      const updated = await voteAnswer(answer.id, value)
       setQuestion((current) =>
         current ? { ...current, answers: replaceAnswer(current.answers, updated) } : current,
       )
     } catch (error) {
-      // Undo only this answer's optimistic toggle instead of restoring a
-      // whole-question snapshot that could clobber other answers' updates.
-      setQuestion((current) =>
-        current
-          ? { ...current, answers: toggleAnswerVote(current.answers, answer.id) }
-          : current,
-      )
-      showToast(getErrorMessage(error, 'Could not update your upvote'), 'error')
+      if (snapshotAnswer) {
+        setQuestion((current) =>
+          current
+            ? {
+                ...current,
+                answers: current.answers.map((item) =>
+                  item.id === snapshotAnswer.id ? snapshotAnswer : item,
+                ),
+              }
+            : current,
+        )
+      }
+      showToast(getErrorMessage(error, 'Could not update your vote'), 'error')
     }
   }
 
@@ -105,17 +187,22 @@ export function QuestionDetailPage() {
     }
   }
 
-  const postAnswer = async (bodyMd: string, parentAnswerId: number | null) => {
-    await createAnswer(questionId, bodyMd, parentAnswerId)
-    await loadQuestion()
+  const handleQuestionComment = async (bodyMd: string) => {
+    try {
+      await createQuestionComment(questionId, bodyMd)
+      await loadQuestion()
+    } catch (error) {
+      showToast(getErrorMessage(error, 'Could not post your comment'), 'error')
+      throw error
+    }
   }
 
-  const handleReply = async (parent: AnswerResponse, bodyMd: string) => {
+  const handleAnswerComment = async (answerId: number, bodyMd: string) => {
     try {
-      await postAnswer(bodyMd, parent.id)
-      showToast('Reply posted', 'success')
+      await createAnswerComment(answerId, bodyMd)
+      await loadQuestion()
     } catch (error) {
-      showToast(getErrorMessage(error, 'Could not post your reply'), 'error')
+      showToast(getErrorMessage(error, 'Could not post your comment'), 'error')
       throw error
     }
   }
@@ -125,9 +212,10 @@ export function QuestionDetailPage() {
     if (!answerBody.trim()) return
     setAnswerSubmitting(true)
     try {
-      await postAnswer(answerBody.trim(), null)
+      await createAnswer(questionId, answerBody.trim())
       setAnswerBody('')
       showToast('Answer posted', 'success')
+      await loadQuestion()
     } catch (error) {
       showToast(getErrorMessage(error, 'Could not post your answer'), 'error')
     } finally {
@@ -138,16 +226,16 @@ export function QuestionDetailPage() {
   if (loading && !question) {
     return (
       <div className="space-y-3">
-        <div className="h-40 animate-pulse rounded-xl bg-slate-200" />
-        <div className="h-28 animate-pulse rounded-xl bg-slate-200" />
-        <div className="h-28 animate-pulse rounded-xl bg-slate-200" />
+        <div className="h-40 animate-pulse rounded-lg bg-slate-200" />
+        <div className="h-28 animate-pulse rounded-lg bg-slate-200" />
+        <div className="h-28 animate-pulse rounded-lg bg-slate-200" />
       </div>
     )
   }
 
   if (!question) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+      <div className="rounded-lg border border-slate-200 bg-white p-8 text-center shadow-sm">
         <p className="font-semibold text-slate-900">
           {loadFailed ? 'This question could not be loaded.' : 'Question not found.'}
         </p>
@@ -158,66 +246,118 @@ export function QuestionDetailPage() {
     )
   }
 
+  const isOwnQuestion = user?.id === question.author.id
+
   return (
-    <div className="space-y-5">
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <h1 className="text-xl font-bold text-slate-900">{question.title}</h1>
-          {question.acceptedAnswerId !== null && (
-            <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-              Solved
-            </span>
-          )}
-          {user?.id === question.author.id && (
-            <button
-              type="button"
-              onClick={() => setEditOpen(true)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-blue-400"
-            >
-              Edit
-            </button>
-          )}
-        </div>
-        <div className="mt-2 text-sm text-slate-500">
-          Asked by {question.author.name} · {question.author.reputation} rep ·{' '}
-          {new Date(question.createdAt).toLocaleString()}
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {question.tags.map((tag) => (
-            <Link
-              key={tag.id}
-              to={`/?tags=${tag.slug}`}
-              className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-blue-100"
-            >
-              {tag.name}
-            </Link>
-          ))}
-        </div>
-        <div className="mt-4">
-          <MarkdownRenderer content={question.bodyMd} />
+    <div className="mx-auto max-w-4xl">
+      <div className="border-b border-slate-200 pb-4">
+        <h1 className="text-2xl font-bold text-slate-900">{question.title}</h1>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
+          <span>Asked {new Date(question.createdAt).toLocaleString()}</span>
+          <span>{question.viewCount} views</span>
+          <span>{question.answerCount} answers</span>
+          {question.courseCode && <span>Course: {question.courseCode}</span>}
+          {question.semester && <span>{question.semester}</span>}
         </div>
       </div>
 
-      <h2 className="text-base font-bold text-slate-900">
+      <div className="mt-5 flex gap-4">
+        <div className="flex flex-col items-center gap-3 pt-1">
+          <VoteButtons
+            score={question.voteScore}
+            userVote={question.userVote}
+            disabled={user === null || isOwnQuestion}
+            onVote={handleQuestionVote}
+          />
+          <button
+            type="button"
+            aria-label={question.bookmarked ? 'Remove bookmark' : 'Bookmark this question'}
+            aria-pressed={question.bookmarked}
+            disabled={user === null || bookmarkPending}
+            onClick={handleToggleBookmark}
+            className={
+              question.bookmarked
+                ? 'rounded-md bg-orange-100 px-2 py-1 text-lg text-orange-700 disabled:opacity-50'
+                : 'rounded-md px-2 py-1 text-lg text-slate-500 hover:bg-slate-100 disabled:opacity-50'
+            }
+          >
+            {question.bookmarked ? 'Saved' : 'Save'}
+          </button>
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <MarkdownRenderer content={question.bodyMd} />
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1.5">
+              {question.tags.map((tag) => (
+                <TagPill key={tag.id} tag={tag} />
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleShare}
+                className="text-sm font-medium text-slate-500 hover:text-slate-800"
+              >
+                Share
+              </button>
+              {isOwnQuestion && (
+                <button
+                  type="button"
+                  onClick={() => setEditOpen(true)}
+                  className="text-sm font-medium text-slate-500 hover:text-slate-800"
+                >
+                  Edit
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-3 flex justify-end">
+            <div className="rounded-md bg-sky-50 px-3 py-2 text-sm text-slate-600">
+              <div>
+                asked by{' '}
+                <Link to={`/users/${question.author.id}`} className="font-medium text-blue-700 hover:underline">
+                  {question.author.name}
+                </Link>{' '}
+                <span className="font-semibold text-slate-700">{question.author.reputation}</span>
+                {question.author.role === 'TEACHER' && (
+                  <span className="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                    Teacher
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <CommentSection
+            comments={question.comments}
+            currentUserId={user?.id ?? null}
+            onAdd={handleQuestionComment}
+          />
+        </div>
+      </div>
+
+      <h2 className="mt-8 border-t border-slate-200 pt-5 text-lg font-bold text-slate-900">
         {question.answerCount} {question.answerCount === 1 ? 'Answer' : 'Answers'}
       </h2>
 
       {question.answers.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">
+        <div className="mt-3 rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">
           No answers yet. Be the first to help.
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="mt-3 space-y-3">
           {question.answers.map((answer) => (
             <AnswerCard
               key={answer.id}
               answer={answer}
               questionAuthorId={question.author.id}
               currentUserId={user?.id ?? null}
-              onUpvote={handleUpvote}
+              onVote={handleAnswerVote}
               onAccept={handleAccept}
-              onReply={handleReply}
-              depth={0}
+              onAddComment={handleAnswerComment}
             />
           ))}
         </div>
@@ -226,20 +366,20 @@ export function QuestionDetailPage() {
       {user ? (
         <form
           onSubmit={handleTopAnswerSubmit}
-          className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+          className="mt-6 space-y-3 rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
         >
           <h3 className="font-bold text-slate-900">Your answer</h3>
           <MarkdownEditor value={answerBody} onChange={setAnswerBody} />
           <button
             type="submit"
             disabled={answerSubmitting || !answerBody.trim()}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            className="rounded-md bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
           >
-            {answerSubmitting ? 'Posting…' : 'Post answer'}
+            {answerSubmitting ? 'Posting…' : 'Post your answer'}
           </button>
         </form>
       ) : (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 text-center shadow-sm">
+        <div className="mt-6 rounded-lg border border-slate-200 bg-white p-5 text-center shadow-sm">
           <p className="text-sm text-slate-600">
             <Link to="/login" className="font-semibold text-blue-600 hover:underline">
               Login

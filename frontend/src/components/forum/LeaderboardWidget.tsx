@@ -40,7 +40,9 @@ export function LeaderboardWidget() {
             <li key={entry.rank} className="flex items-center justify-between text-sm">
               <span className="text-slate-700">
                 <span className="mr-2 font-semibold text-slate-400">#{entry.rank}</span>
-                {entry.name}
+                <Link to={`/users/${entry.id}`} className="text-blue-800 hover:underline">
+                  {entry.name}
+                </Link>
               </span>
               <span className="font-medium text-slate-900">{entry.reputation} rep</span>
             </li>

@@ -1,10 +1,15 @@
-# Students Doubt Forum
+# StudentOverflow — Student Doubt Forum
 
-A college-only, subject-wise doubt and peer-study forum. Students register
-with their college email, ask questions tagged by subject (DSA, DBMS, OS,
-CN, OOP, Lab), answer with Markdown and code, upvote helpful answers, and
-the asker marks one accepted solution. Answering earns reputation
-(upvote +5, accepted answer +15) shown on a contributor leaderboard.
+A Stack Overflow–style Q&A forum made for college students (original
+branding and content). Students register with their college email, ask
+subject-tagged questions, vote on questions and answers, comment, bookmark
+doubts for revision, and earn reputation (+5 upvote / −2 downvote to the
+author, +15 for an accepted answer) and badges. Teachers can answer as
+verified solutions. Subjects include DSA, DBMS, OS, CN, OOP and Lab, with
+optional course code / semester on each question.
+
+This is an original layout inspired by common Q&A patterns — it does not
+use Stack Overflow's name, logo, or content.
 
 ## Tech stack
 
@@ -59,9 +64,10 @@ override the password with the `DEMO_USER_PASSWORD` env var):
 
 | Email | Password | Notes |
 | --- | --- | --- |
-| `alice@college.edu` | `password123` | Top contributor in the seed data |
+| `alice@college.edu` | `password123` | Top student contributor in the seed data |
 | `bob@college.edu` | `password123` | |
 | `carol@college.edu` | `password123` | Asked the BST question in the seed data |
+| `prof@college.edu` | `password123` | Teacher — answers show “Verified by teacher” |
 
 Use your own college domain for real registrations (see
 `COLLEGE_EMAIL_DOMAIN` below) — the demo accounts use `college.edu`, so
@@ -100,7 +106,7 @@ Never commit real passwords; pass them only through your shell environment.
 ## Tests
 
 ```bash
-cd backend && ./mvnw test     # JUnit/MockMvc: auth, questions, answers, reputation, leaderboard
+cd backend && ./mvnw test     # JUnit/MockMvc: auth, questions, answers, votes, comments, bookmarks, profiles, leaderboard
 cd frontend && npm run build  # TypeScript typecheck + production build
 ```
 
@@ -111,14 +117,17 @@ Public reads; writes need `Authorization: Bearer <token>` from login.
 | Method & path | Purpose |
 | --- | --- |
 | `POST /api/auth/register` / `POST /api/auth/login` | College-email registration / JWT login |
-| `GET /api/questions?tag=dsa,dbms&q=bst&page=0` | Paginated feed filtered by tag(s) + keyword |
+| `GET /api/questions?tag=dsa&q=bst&sort=votes&course=CS301&page=0` | Feed filtered by tag/keyword/course/semester; sort = newest/active/votes; `unanswered=true` for open doubts |
 | `POST /api/questions` · `PUT`/`DELETE /api/questions/{id}` | Create / edit / delete own question |
-| `GET /api/questions/{id}` | Question detail with nested answer tree |
-| `POST /api/questions/{id}/answers` | Answer or reply (`parentAnswerId`, max depth 2) |
-| `POST /api/answers/{id}/upvote` | Toggle upvote (±5 reputation) |
-| `PATCH /api/questions/{qId}/accept/{aId}` | Mark accepted solution (±15 reputation) |
+| `GET /api/questions/{id}` | Question detail (+view count) with answers and comments |
+| `POST /api/questions/{id}/vote` · `POST /api/answers/{id}/vote` | Up/downvote `{value: 1 \| -1}` (toggle/switch; self-vote 403) |
+| `POST /api/questions/{id}/answers` | Post an answer |
+| `POST /api/questions/{id}/comments` · `POST /api/answers/{id}/comments` | Flat comments on a question or answer |
+| `PATCH /api/questions/{qId}/accept/{aId}` | Mark accepted solution (asker only, not own answer) |
+| `POST /api/questions/{id}/bookmark` | Toggle bookmark; `GET /api/users/me/bookmarks` lists yours |
 | `GET /api/leaderboard?limit=10` | Top contributors by reputation |
-| `GET /api/tags` | Subject tags |
+| `GET /api/tags` | Subjects with descriptions and question counts |
+| `GET /api/users` · `GET /api/users/{id}` | Student/teacher profiles, stats and badges |
 
 Errors return `{timestamp, status, error, message, fieldErrors}` with
 400 validation / 401 auth / 403 forbidden / 404 not found / 409 duplicate.
@@ -132,4 +141,4 @@ docs/       Design spec and implementation plan
 ```
 
 See `docs/superpowers/specs/2026-12-09-students-doubt-forum-design.md` for
-the full design (schema, reputation rules, API and UX decisions).
+the original design (schema, reputation rules, API and UX decisions).
