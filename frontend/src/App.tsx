@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import { BookmarksPage } from './pages/BookmarksPage'
@@ -19,10 +19,34 @@ const NAV_ITEMS = [
   { to: '/bookmarks', label: 'Bookmarks' },
 ]
 
+const THEME_KEY = 'studentoverflow_theme'
+
+function initialTheme(): 'light' | 'dark' {
+  try {
+    const stored = localStorage.getItem(THEME_KEY)
+    if (stored === 'dark' || stored === 'light') {
+      return stored
+    }
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  } catch {
+    return 'light'
+  }
+}
+
 function TopBar() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [searchInput, setSearchInput] = useState('')
+  const [theme, setTheme] = useState<'light' | 'dark'>(initialTheme)
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+    try {
+      localStorage.setItem(THEME_KEY, theme)
+    } catch {
+      // Storage unavailable (e.g. private mode); theme still applies this session.
+    }
+  }, [theme])
 
   const handleSearch = (event: React.FormEvent) => {
     event.preventDefault()
@@ -58,6 +82,15 @@ function TopBar() {
         </form>
 
         <nav className="ml-auto flex items-center gap-3 text-sm sm:ml-0">
+          <button
+            type="button"
+            aria-pressed={theme === 'dark'}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            onClick={() => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))}
+            className="rounded-md border border-slate-600 px-3 py-1.5 font-medium text-slate-200 hover:border-slate-400 hover:text-white"
+          >
+            {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          </button>
           {user ? (
             <>
               <Link to={`/users/${user.id}`} className="font-medium text-slate-200 hover:text-white">
@@ -116,7 +149,7 @@ function SideNav({ mobile = false }: { mobile?: boolean }) {
 
 export default function App() {
   return (
-    <div className="min-h-screen bg-[#f8f9fa]">
+    <div className="min-h-screen bg-slate-50">
       <TopBar />
       <div className="mx-auto flex w-full max-w-7xl gap-6 px-4">
         <aside className="sticky top-16 hidden h-fit w-48 shrink-0 pt-6 lg:block">

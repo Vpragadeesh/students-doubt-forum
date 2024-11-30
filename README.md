@@ -6,7 +6,9 @@ subject-tagged questions, vote on questions and answers, comment, bookmark
 doubts for revision, and earn reputation (+5 upvote / −2 downvote to the
 author, +15 for an accepted answer) and badges. Teachers can answer as
 verified solutions. Subjects include DSA, DBMS, OS, CN, OOP and Lab, with
-optional course code / semester on each question.
+optional course code / semester on each question. The top bar has a
+light/dark theme toggle (saved in your browser, defaults to your system
+preference) for night-study sessions.
 
 This is an original layout inspired by common Q&A patterns — it does not
 use Stack Overflow's name, logo, or content.
