@@ -26,6 +26,8 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     long countByAuthorId(Long authorId);
 
+    Optional<Question> findByTitle(String title);
+
     Page<Question> findByAuthorIdOrderByCreatedAtDesc(Long authorId, Pageable pageable);
 
     @Query("select count(q) from Question q join q.tags t where t.id = :tagId")
