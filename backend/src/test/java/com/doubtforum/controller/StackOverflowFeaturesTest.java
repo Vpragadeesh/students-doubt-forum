@@ -198,6 +198,18 @@ class StackOverflowFeaturesTest {
     }
 
     @Test
+    void usersListWithPageSizeOneReturnsTotalFromCountQuery() throws Exception {
+        registerAndToken("countuser@test.edu");
+
+        // Content size == page size forces the count query to run; this pins
+        // the explicit countQuery in UserRepository.searchUsers.
+        mockMvc.perform(get("/api/users").param("q", "countuser").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].name").value("countuser"));
+    }
+
+    @Test
     void userProfileShowsStatsAndBadges() throws Exception {
         String asker = registerAndToken("profile-asker@test.edu");
         String solver = registerAndToken("profile-solver@test.edu");
