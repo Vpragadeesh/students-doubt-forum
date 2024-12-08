@@ -33,6 +33,43 @@ function initialTheme(): 'light' | 'dark' {
   }
 }
 
+function SunIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+    >
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+    </svg>
+  )
+}
+
+function MoonIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+    >
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+    </svg>
+  )
+}
+
 function TopBar() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
@@ -84,12 +121,28 @@ function TopBar() {
         <nav className="ml-auto flex items-center gap-3 text-sm sm:ml-0">
           <button
             type="button"
-            aria-pressed={theme === 'dark'}
-            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            role="switch"
+            aria-checked={theme === 'dark'}
+            aria-label="Dark theme"
+            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             onClick={() => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))}
-            className="rounded-md border border-slate-600 px-3 py-1.5 font-medium text-slate-200 hover:border-slate-400 hover:text-white"
+            className="flex min-h-11 items-center gap-2 rounded-full px-1 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 sm:px-2"
           >
-            {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            <span className="hidden text-sm font-medium text-slate-200 sm:inline">Dark</span>
+            <span
+              aria-hidden="true"
+              className={`relative flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 ${
+                theme === 'dark' ? 'bg-orange-600' : 'bg-slate-600'
+              }`}
+            >
+              <SunIcon className="absolute left-1.5 h-3.5 w-3.5 text-amber-200" />
+              <MoonIcon className="absolute right-1.5 h-3.5 w-3.5 text-slate-200" />
+              <span
+                className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 motion-safe:transition-transform ${
+                  theme === 'dark' ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </span>
           </button>
           {user ? (
             <>
