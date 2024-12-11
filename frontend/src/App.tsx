@@ -126,20 +126,20 @@ function TopBar() {
             aria-label="Dark theme"
             title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             onClick={() => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))}
-            className="flex min-h-11 items-center gap-2 rounded-full px-1 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 sm:px-2"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-full px-1 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
           >
-            <span className="hidden text-sm font-medium text-slate-200 sm:inline">Dark</span>
+            <span className="sr-only">Dark theme</span>
             <span
               aria-hidden="true"
-              className={`relative flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 ${
-                theme === 'dark' ? 'bg-orange-600' : 'bg-slate-600'
+              className={`relative flex h-9 w-16 shrink-0 items-center rounded-full shadow-inner transition-colors duration-200 ${
+                theme === 'dark' ? 'bg-orange-500' : 'bg-slate-600'
               }`}
             >
-              <SunIcon className="absolute left-1.5 h-3.5 w-3.5 text-amber-200" />
-              <MoonIcon className="absolute right-1.5 h-3.5 w-3.5 text-slate-200" />
+              <SunIcon className="absolute left-2 h-5 w-5 text-white" />
+              <MoonIcon className="absolute right-2 h-5 w-5 text-slate-200" />
               <span
-                className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 motion-safe:transition-transform ${
-                  theme === 'dark' ? 'translate-x-5' : 'translate-x-0'
+                className={`absolute left-1 top-1 h-7 w-7 rounded-full bg-slate-900 shadow-lg ring-1 ring-white/25 transition-transform duration-200 motion-safe:transition-transform ${
+                  theme === 'dark' ? 'translate-x-7' : 'translate-x-0'
                 }`}
               />
             </span>
