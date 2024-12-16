@@ -105,7 +105,12 @@ public class AnswerService {
         if (!questionRepository.existsById(questionId)) {
             throw new ResourceNotFoundException("Question not found");
         }
+        // Stack Overflow-style ordering: accepted answer first, then by
+        // score (trending), then oldest first for equal scores.
         return answerRepository.findByQuestionIdOrderByCreatedAtAsc(questionId).stream()
+                .sorted(java.util.Comparator.comparing(Answer::isAccepted).reversed()
+                        .thenComparing(java.util.Comparator.comparingInt(Answer::getUpvoteCount).reversed())
+                        .thenComparing(Answer::getCreatedAt))
                 .map(answer -> AnswerResponse.from(answer, userVoteOf(answer.getId(), currentUserIdOrNull),
                         commentsOf(answer.getId())))
                 .toList();

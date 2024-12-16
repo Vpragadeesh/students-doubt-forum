@@ -42,10 +42,11 @@ public class UserController {
     public Page<UserProfileResponse> list(
             @RequestParam(required = false) String q,
             @RequestParam(required = false, defaultValue = "reputation") String sort,
+            @RequestParam(required = false) String role,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         int cappedSize = Math.max(1, Math.min(size, 100));
-        return userService.listUsers(q, sort, PageRequest.of(page, cappedSize, Sort.unsorted()));
+        return userService.listUsers(q, sort, role, PageRequest.of(page, cappedSize, Sort.unsorted()));
     }
 
     @GetMapping("/{id}")

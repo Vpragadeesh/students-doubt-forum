@@ -26,9 +26,32 @@ public class TagService {
 
     @Transactional(readOnly = true)
     public List<TagResponse> listTagsWithCounts() {
-        return tagRepository.findAllByOrderByNameAsc().stream()
-                .map(tag -> TagResponse.from(tag, questionRepository.countByTagId(tag.getId())))
-                .toList();
+        return listTagsWithCounts("popular");
+    }
+
+    @Transactional(readOnly = true)
+    public List<TagResponse> listTagsWithCounts(String sort) {
+        java.time.Instant now = java.time.Instant.now();
+        java.time.Instant startOfToday = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
+                .atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
+        java.time.Instant weekAgo = now.minus(7, java.time.temporal.ChronoUnit.DAYS);
+        java.time.Instant monthAgo = now.minus(30, java.time.temporal.ChronoUnit.DAYS);
+        java.time.Instant yearAgo = now.minus(365, java.time.temporal.ChronoUnit.DAYS);
+        var stream = tagRepository.findAllByOrderByNameAsc().stream()
+                .map(tag -> TagResponse.withActivity(tag,
+                        questionRepository.countByTagId(tag.getId()),
+                        questionRepository.countByTagIdSince(tag.getId(), startOfToday),
+                        questionRepository.countByTagIdSince(tag.getId(), weekAgo),
+                        questionRepository.countByTagIdSince(tag.getId(), monthAgo),
+                        questionRepository.countByTagIdSince(tag.getId(), yearAgo)));
+        if ("name".equals(sort)) {
+            return stream.toList();
+        }
+        if ("new".equals(sort)) {
+            return stream.sorted(java.util.Comparator.comparing(TagResponse::id).reversed()).toList();
+        }
+        return stream.sorted(java.util.Comparator.comparingLong(TagResponse::questionCount).reversed()
+                .thenComparing(TagResponse::name)).toList();
     }
 
     @Transactional

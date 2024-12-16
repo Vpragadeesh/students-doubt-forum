@@ -62,13 +62,99 @@ public class QuestionService {
     public Page<QuestionResponse> listQuestions(List<String> tagSlugs, String q, String course,
                                                 String semester, boolean unanswered, Pageable pageable,
                                                 Long currentUserIdOrNull) {
-        List<String> tags = tagSlugs == null ? List.of() : tagSlugs;
-        String keyword = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
+        ParsedSearch parsed = parseSearch(q);
+        java.util.LinkedHashSet<String> tags = new java.util.LinkedHashSet<>();
+        if (tagSlugs != null) {
+            tags.addAll(tagSlugs);
+        }
+        tags.addAll(parsed.tags());
+        List<String> tagList = List.copyOf(tags);
         String courseValue = course == null ? "" : course.trim().toLowerCase(Locale.ROOT);
         String semesterValue = semester == null ? "" : semester.trim().toLowerCase(Locale.ROOT);
-        return questionRepository.findFiltered(tags, tags.size(), keyword, courseValue, semesterValue,
-                        unanswered, pageable)
+        return questionRepository.findFiltered(tagList, tagList.size(), parsed.keyword(), courseValue, semesterValue,
+                        unanswered,
+                        parsed.hasScoreMin(), parsed.scoreMin(), parsed.hasScoreMax(), parsed.scoreMax(),
+                        parsed.hasAnswersMin(), parsed.answersMin(), parsed.hasAnswersMax(), parsed.answersMax(),
+                        parsed.acceptedOnly(), pageable)
                 .map(question -> toResponse(question, currentUserIdOrNull));
+    }
+
+    private record ParsedSearch(List<String> tags, String keyword,
+                                boolean hasScoreMin, int scoreMin, boolean hasScoreMax, int scoreMax,
+                                boolean hasAnswersMin, int answersMin, boolean hasAnswersMax, int answersMax,
+                                boolean acceptedOnly) {
+    }
+
+    /**
+     * Parses Stack Overflow-style search operators out of the keyword:
+     * tag:dsa, score:&gt;=5, answers:0, isaccepted:yes. Remaining words are
+     * matched as a plain (lowercased) substring search.
+     */
+    static ParsedSearch parseSearch(String q) {
+        List<String> tags = new java.util.ArrayList<>();
+        List<String> keywordParts = new java.util.ArrayList<>();
+        boolean hasScoreMin = false;
+        int scoreMin = 0;
+        boolean hasScoreMax = false;
+        int scoreMax = 0;
+        boolean hasAnswersMin = false;
+        int answersMin = 0;
+        boolean hasAnswersMax = false;
+        int answersMax = 0;
+        boolean acceptedOnly = false;
+
+        if (q != null) {
+            for (String token : q.trim().split("\\s+")) {
+                if (token.isEmpty()) {
+                    continue;
+                }
+                String lower = token.toLowerCase(Locale.ROOT);
+                java.util.regex.Matcher scoreMatcher =
+                        java.util.regex.Pattern.compile("^score:(>=|<=|>|<|=)?(-?\\d+)$").matcher(lower);
+                java.util.regex.Matcher answersMatcher =
+                        java.util.regex.Pattern.compile("^answers:(>=|<=|>|<|=)?(-?\\d+)$").matcher(lower);
+                if (lower.startsWith("tag:") && lower.length() > 4) {
+                    tags.add(lower.substring(4));
+                } else if (scoreMatcher.matches()) {
+                    int value = Integer.parseInt(scoreMatcher.group(2));
+                    String op = scoreMatcher.group(1) == null ? "=" : scoreMatcher.group(1);
+                    switch (op) {
+                        case ">" -> { scoreMin = Math.max(scoreMin, value + 1); hasScoreMin = true; }
+                        case ">=" -> { scoreMin = Math.max(scoreMin, value); hasScoreMin = true; }
+                        case "<" -> { scoreMax = hasScoreMax ? Math.min(scoreMax, value - 1) : value - 1; hasScoreMax = true; }
+                        case "<=" -> { scoreMax = hasScoreMax ? Math.min(scoreMax, value) : value; hasScoreMax = true; }
+                        default -> {
+                            scoreMin = Math.max(scoreMin, value); hasScoreMin = true;
+                            scoreMax = hasScoreMax ? Math.min(scoreMax, value) : value; hasScoreMax = true;
+                        }
+                    }
+                } else if (answersMatcher.matches()) {
+                    int value = Integer.parseInt(answersMatcher.group(2));
+                    String op = answersMatcher.group(1) == null ? "=" : answersMatcher.group(1);
+                    switch (op) {
+                        case ">" -> { answersMin = Math.max(answersMin, value + 1); hasAnswersMin = true; }
+                        case ">=" -> { answersMin = Math.max(answersMin, value); hasAnswersMin = true; }
+                        case "<" -> { answersMax = hasAnswersMax ? Math.min(answersMax, value - 1) : value - 1; hasAnswersMax = true; }
+                        case "<=" -> { answersMax = hasAnswersMax ? Math.min(answersMax, value) : value; hasAnswersMax = true; }
+                        default -> {
+                            answersMin = Math.max(answersMin, value); hasAnswersMin = true;
+                            answersMax = hasAnswersMax ? Math.min(answersMax, value) : value; hasAnswersMax = true;
+                        }
+                    }
+                } else if (lower.equals("isaccepted:yes") || lower.equals("isaccepted:true")
+                        || lower.equals("isaccepted:1")) {
+                    acceptedOnly = true;
+                } else if (lower.startsWith("isaccepted:")) {
+                    // isaccepted:no consumes the token without filtering.
+                    continue;
+                } else {
+                    keywordParts.add(lower);
+                }
+            }
+        }
+        return new ParsedSearch(tags, String.join(" ", keywordParts),
+                hasScoreMin, scoreMin, hasScoreMax, scoreMax,
+                hasAnswersMin, answersMin, hasAnswersMax, answersMax, acceptedOnly);
     }
 
     @Transactional(readOnly = true)

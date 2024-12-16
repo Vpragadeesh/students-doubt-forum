@@ -33,6 +33,9 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     @Query("select count(q) from Question q join q.tags t where t.id = :tagId")
     long countByTagId(@Param("tagId") Long tagId);
 
+    @Query("select count(q) from Question q join q.tags t where t.id = :tagId and q.createdAt >= :since")
+    long countByTagIdSince(@Param("tagId") Long tagId, @Param("since") java.time.Instant since);
+
     @Query(value = """
             select distinct q from Question q
             left join q.tags t
@@ -41,6 +44,14 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
                    or lower(q.bodyMd) like concat('%', :q, '%'))
               and (:course = '' or lower(q.courseCode) = :course)
               and (:semester = '' or lower(q.semester) = :semester)
+              and (:hasScoreMin = false or q.voteScore >= :scoreMin)
+              and (:hasScoreMax = false or q.voteScore <= :scoreMax)
+              and (:hasAnswersMin = false
+                   or (select count(a) from Answer a where a.question = q) >= :answersMin)
+              and (:hasAnswersMax = false
+                   or (select count(a) from Answer a where a.question = q) <= :answersMax)
+              and (:acceptedOnly = false
+                   or exists (select 1 from Answer a where a.question = q and a.isAccepted = true))
               and (:unanswered = false
                    or not exists (select 1 from Answer a where a.question = q))
             """,
@@ -52,6 +63,14 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
                    or lower(q.bodyMd) like concat('%', :q, '%'))
               and (:course = '' or lower(q.courseCode) = :course)
               and (:semester = '' or lower(q.semester) = :semester)
+              and (:hasScoreMin = false or q.voteScore >= :scoreMin)
+              and (:hasScoreMax = false or q.voteScore <= :scoreMax)
+              and (:hasAnswersMin = false
+                   or (select count(a) from Answer a where a.question = q) >= :answersMin)
+              and (:hasAnswersMax = false
+                   or (select count(a) from Answer a where a.question = q) <= :answersMax)
+              and (:acceptedOnly = false
+                   or exists (select 1 from Answer a where a.question = q and a.isAccepted = true))
               and (:unanswered = false
                    or not exists (select 1 from Answer a where a.question = q))
             """)
@@ -61,5 +80,14 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
                                 @Param("course") String course,
                                 @Param("semester") String semester,
                                 @Param("unanswered") boolean unanswered,
+                                @Param("hasScoreMin") boolean hasScoreMin,
+                                @Param("scoreMin") int scoreMin,
+                                @Param("hasScoreMax") boolean hasScoreMax,
+                                @Param("scoreMax") int scoreMax,
+                                @Param("hasAnswersMin") boolean hasAnswersMin,
+                                @Param("answersMin") int answersMin,
+                                @Param("hasAnswersMax") boolean hasAnswersMax,
+                                @Param("answersMax") int answersMax,
+                                @Param("acceptedOnly") boolean acceptedOnly,
                                 Pageable pageable);
 }

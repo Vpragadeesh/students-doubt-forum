@@ -277,6 +277,81 @@ class StackOverflowFeaturesTest {
                 .andExpect(jsonPath("$.content[0].semester").value("Sem 5"));
     }
 
+    @Test
+    void searchOperatorsFilterFeed() throws Exception {
+        String author = registerAndToken("op-author@test.edu");
+        String voter = registerAndToken("op-voter@test.edu");
+        long alphaId = createQuestion(author, "Opcheck alpha question", Map.of());
+        long betaId = createQuestion(author, "Opcheck beta question", Map.of());
+        long answerId = createAnswer(voter, alphaId, "Opcheck accepted answer");
+        mockMvc.perform(post("/api/questions/" + alphaId + "/vote")
+                        .header("Authorization", "Bearer " + voter)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("value", 1))))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch("/api/questions/" + alphaId + "/accept/" + answerId)
+                        .header("Authorization", "Bearer " + author))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/questions").param("q", "Opcheck tag:dsa"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+
+        mockMvc.perform(get("/api/questions").param("q", "Opcheck score:>=1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value((int) alphaId));
+
+        mockMvc.perform(get("/api/questions").param("q", "Opcheck answers:0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value((int) betaId));
+
+        mockMvc.perform(get("/api/questions").param("q", "Opcheck isaccepted:yes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value((int) alphaId));
+    }
+
+    @Test
+    void tagsSortNameAndActivityCounts() throws Exception {
+        String token = registerAndToken("tagactivity@test.edu");
+        createQuestion(token, "Activity tag question", Map.of("tags", List.of("activity-tag")));
+
+        mockMvc.perform(get("/api/tags").param("sort", "name"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("CN"));
+
+        mockMvc.perform(get("/api/tags"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.slug == 'activity-tag')].questionsToday")
+                        .value(hasItem(org.hamcrest.Matchers.greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$[?(@.slug == 'activity-tag')].questionsThisWeek")
+                        .value(hasItem(org.hamcrest.Matchers.greaterThanOrEqualTo(1))));
+    }
+
+    @Test
+    void usersRoleFilterAndTopTags() throws Exception {
+        String token = registerAndToken("rolefilter@test.edu");
+        createQuestion(token, "Role filter tagged question", Map.of());
+        MvcResult login = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("email", "rolefilter@test.edu", "password", "password123"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        long userId = objectMapper.readTree(login.getResponse().getContentAsString())
+                .get("user").get("id").asLong();
+
+        mockMvc.perform(get("/api/users").param("role", "TEACHER").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].role")
+                        .value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.equalTo("TEACHER"))));
+
+        mockMvc.perform(get("/api/users/" + userId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.topTags[0].slug").value("dsa"));
+    }
+
     private long createQuestion(String token, String title, Map<String, Object> extra) throws Exception {
         Map<String, Object> payload = new java.util.LinkedHashMap<>(Map.of(
                 "title", title,

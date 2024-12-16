@@ -14,10 +14,17 @@ public record UserProfileResponse(
         long answerCount,
         long acceptedCount,
         List<String> badges,
+        List<TopTagResponse> topTags,
         Instant createdAt) {
 
     public static UserProfileResponse from(User user, long questionCount, long answerCount,
                                            long acceptedCount, List<String> badges) {
+        return from(user, questionCount, answerCount, acceptedCount, badges, List.of());
+    }
+
+    public static UserProfileResponse from(User user, long questionCount, long answerCount,
+                                           long acceptedCount, List<String> badges,
+                                           List<TopTagResponse> topTags) {
         return new UserProfileResponse(
                 user.getId(),
                 user.getName(),
@@ -27,6 +34,7 @@ public record UserProfileResponse(
                 answerCount,
                 acceptedCount,
                 badges,
+                topTags == null ? List.of() : topTags,
                 user.getCreatedAt());
     }
 }

@@ -2,14 +2,18 @@ package com.doubtforum.service;
 
 import com.doubtforum.dto.AnswerResponse;
 import com.doubtforum.dto.QuestionResponse;
+import com.doubtforum.dto.TopTagResponse;
 import com.doubtforum.dto.UserProfileResponse;
+import com.doubtforum.entity.Tag;
 import com.doubtforum.entity.User;
+import com.doubtforum.entity.UserRole;
 import com.doubtforum.exception.ResourceNotFoundException;
 import com.doubtforum.repository.AnswerRepository;
 import com.doubtforum.repository.CommentRepository;
 import com.doubtforum.repository.QuestionRepository;
 import com.doubtforum.repository.UserRepository;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,9 +43,22 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public Page<UserProfileResponse> listUsers(String q, String sort, Pageable pageable) {
+        return listUsers(q, sort, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<UserProfileResponse> listUsers(String q, String sort, String role, Pageable pageable) {
         String keyword = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
         String mode = "newest".equals(sort) ? "newest" : "reputation";
-        return userRepository.searchUsers(keyword, mode, pageable)
+        String roleValue = "";
+        if (role != null) {
+            try {
+                roleValue = UserRole.valueOf(role.trim().toUpperCase(Locale.ROOT)).name();
+            } catch (IllegalArgumentException ignored) {
+                roleValue = "";
+            }
+        }
+        return userRepository.searchUsers(keyword, mode, roleValue, pageable)
                 .map(this::toProfile);
     }
 
@@ -106,6 +123,27 @@ public class UserService {
         long answers = answerRepository.countByAuthorId(user.getId());
         long accepted = answerRepository.countByAuthorIdAndIsAcceptedTrue(user.getId());
         List<String> badges = badgesFor(questions, answers, accepted, user.getReputation());
-        return UserProfileResponse.from(user, questions, answers, accepted, badges);
+        return UserProfileResponse.from(user, questions, answers, accepted, badges, topTagsOf(user));
+    }
+
+    private List<TopTagResponse> topTagsOf(User user) {
+        java.util.Map<String, Tag> tagBySlug = new java.util.HashMap<>();
+        java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+        questionRepository.findByAuthorIdOrderByCreatedAtDesc(user.getId(), PageRequest.of(0, 1000))
+                .getContent().forEach(question -> question.getTags().forEach(tag -> {
+                    tagBySlug.put(tag.getSlug(), tag);
+                    counts.merge(tag.getSlug(), 1, Integer::sum);
+                }));
+        answerRepository.findByAuthorIdOrderByCreatedAtDesc(user.getId())
+                .forEach(answer -> answer.getQuestion().getTags().forEach(tag -> {
+                    tagBySlug.put(tag.getSlug(), tag);
+                    counts.merge(tag.getSlug(), 1, Integer::sum);
+                }));
+        return counts.entrySet().stream()
+                .sorted(java.util.Map.Entry.<String, Integer>comparingByValue(java.util.Comparator.reverseOrder())
+                        .thenComparing(java.util.Map.Entry::getKey))
+                .limit(3)
+                .map(entry -> new TopTagResponse(tagBySlug.get(entry.getKey()).getName(), entry.getKey()))
+                .toList();
     }
 }

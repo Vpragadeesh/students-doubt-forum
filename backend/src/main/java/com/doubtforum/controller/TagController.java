@@ -19,7 +19,8 @@ public class TagController {
     }
 
     @GetMapping
-    public List<TagResponse> list() {
-        return tagService.listTagsWithCounts();
+    public List<TagResponse> list(
+            @org.springframework.web.bind.annotation.RequestParam(required = false, defaultValue = "popular") String sort) {
+        return tagService.listTagsWithCounts(sort);
     }
 }
