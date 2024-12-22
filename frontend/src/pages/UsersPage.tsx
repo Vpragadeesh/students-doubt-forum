@@ -20,6 +20,7 @@ export function UsersPage() {
   const { showToast } = useToast()
   const keyword = searchParams.get('q') ?? ''
   const sort = searchParams.get('sort') ?? 'reputation'
+  const role = searchParams.get('role') ?? ''
   const page = Math.max(0, Number.parseInt(searchParams.get('page') ?? '0', 10) || 0)
 
   const [usersPage, setUsersPage] = useState<Page<UserProfile> | null>(null)
@@ -33,7 +34,7 @@ export function UsersPage() {
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    getUsers({ q: keyword || undefined, sort, page, size: 20 })
+    getUsers({ q: keyword || undefined, sort, role: role || undefined, page, size: 20 })
       .then((data) => {
         if (!cancelled) setUsersPage(data)
       })
@@ -47,7 +48,7 @@ export function UsersPage() {
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keyword, sort, page])
+  }, [keyword, sort, role, page])
 
   const updateParams = (updates: Record<string, string | null>) => {
     const next = new URLSearchParams(searchParams)
@@ -108,6 +109,31 @@ export function UsersPage() {
             </button>
           ))}
         </div>
+        <div className="flex gap-1" role="tablist" aria-label="Filter by role">
+          {(
+            [
+              { key: '', label: 'Everyone' },
+              { key: 'STUDENT', label: 'Students' },
+              { key: 'TEACHER', label: 'Teachers' },
+              { key: 'MODERATOR', label: 'Moderators' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.key || 'all'}
+              type="button"
+              role="tab"
+              aria-selected={role === tab.key}
+              onClick={() => updateParams({ role: tab.key || null, page: null })}
+              className={
+                role === tab.key
+                  ? 'rounded-md bg-orange-600 px-3 py-1.5 text-sm font-semibold text-white'
+                  : 'rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 hover:border-orange-400'
+              }
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {loading && !usersPage ? (
@@ -151,6 +177,19 @@ export function UsersPage() {
                       <span key={badge} className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
                         {badge}
                       </span>
+                    ))}
+                  </div>
+                )}
+                {user.topTags.length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {user.topTags.map((tag) => (
+                      <Link
+                        key={tag.slug}
+                        to={`/?tags=${encodeURIComponent(tag.slug)}`}
+                        className="rounded bg-sky-100 px-1.5 py-0.5 text-[11px] font-medium text-sky-900 hover:bg-sky-200"
+                      >
+                        {tag.name}
+                      </Link>
                     ))}
                   </div>
                 )}

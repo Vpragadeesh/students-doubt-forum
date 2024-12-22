@@ -203,12 +203,18 @@ function SideNav({ mobile = false }: { mobile?: boolean }) {
 export default function App() {
   return (
     <div className="min-h-screen bg-slate-50">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-blue-800 focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       <TopBar />
       <div className="mx-auto flex w-full max-w-7xl gap-6 px-4">
         <aside className="sticky top-16 hidden h-fit w-48 shrink-0 pt-6 lg:block">
           <SideNav />
         </aside>
-        <main className="min-w-0 flex-1 py-5">
+        <main id="main-content" className="min-w-0 flex-1 py-5">
           <SideNav mobile />
           <Routes>
             <Route path="/" element={<FeedPage />} />

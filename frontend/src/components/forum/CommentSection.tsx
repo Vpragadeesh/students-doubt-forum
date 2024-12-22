@@ -10,7 +10,9 @@ interface CommentSectionProps {
 
 export function CommentSection({ comments, currentUserId, onAdd }: CommentSectionProps) {
   const [open, setOpen] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const [body, setBody] = useState('')
+  const visibleComments = expanded ? comments : comments.slice(0, 3)
   const [submitting, setSubmitting] = useState(false)
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -32,7 +34,7 @@ export function CommentSection({ comments, currentUserId, onAdd }: CommentSectio
     <div className="mt-4 border-t border-slate-200 pt-3">
       {comments.length > 0 && (
         <ul className="space-y-2">
-          {comments.map((comment) => (
+          {visibleComments.map((comment) => (
             <li key={comment.id} className="text-sm text-slate-700">
               <span className="whitespace-pre-wrap">{comment.bodyMd}</span>{' '}
               <span className="text-slate-500">– </span>
@@ -53,6 +55,15 @@ export function CommentSection({ comments, currentUserId, onAdd }: CommentSectio
             </li>
           ))}
         </ul>
+      )}
+      {!expanded && comments.length > 3 && (
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="mt-2 text-sm font-medium text-blue-700 hover:underline"
+        >
+          Show {comments.length - 3} more comments
+        </button>
       )}
 
       {currentUserId !== null ? (

@@ -20,6 +20,15 @@ export interface Tag {
   slug: string
   description: string | null
   questionCount: number
+  questionsToday: number
+  questionsThisWeek: number
+  questionsThisMonth: number
+  questionsThisYear: number
+}
+
+export interface TopTag {
+  name: string
+  slug: string
 }
 
 export interface CommentResponse {
@@ -96,6 +105,7 @@ export interface UserProfile {
   answerCount: number
   acceptedCount: number
   badges: string[]
+  topTags: TopTag[]
   createdAt: string | null
 }
 

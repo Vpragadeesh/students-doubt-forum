@@ -96,6 +96,20 @@ export function UserProfilePage() {
               ))}
             </div>
           )}
+          {profile.topTags.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+              <span>Top subjects:</span>
+              {profile.topTags.map((tag) => (
+                <Link
+                  key={tag.slug}
+                  to={`/?tags=${encodeURIComponent(tag.slug)}`}
+                  className="rounded bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-900 hover:bg-sky-200"
+                >
+                  {tag.name}
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

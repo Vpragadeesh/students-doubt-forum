@@ -4,6 +4,7 @@ import type { AnswerResponse, Page, QuestionListItem, UserProfile } from './type
 export async function getUsers(params: {
   q?: string
   sort?: string
+  role?: string
   page?: number
   size?: number
 } = {}): Promise<Page<UserProfile>> {

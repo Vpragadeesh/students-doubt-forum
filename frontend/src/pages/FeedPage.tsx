@@ -190,6 +190,12 @@ export function FeedPage() {
             Search
           </button>
         </form>
+        <p className="mt-2 text-xs text-slate-400">
+          Tip: filter with <span className="font-mono">tag:dsa</span>,{' '}
+          <span className="font-mono">score:&gt;=5</span>,{' '}
+          <span className="font-mono">answers:0</span> or{' '}
+          <span className="font-mono">isaccepted:yes</span> in the search box.
+        </p>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200">
           <div className="flex gap-1" role="tablist" aria-label="Sort questions">

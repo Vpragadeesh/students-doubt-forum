@@ -254,6 +254,9 @@ export function QuestionDetailPage() {
         <h1 className="text-2xl font-bold text-slate-900">{question.title}</h1>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
           <span>Asked {new Date(question.createdAt).toLocaleString()}</span>
+          {question.updatedAt !== question.createdAt && (
+            <span>Modified {new Date(question.updatedAt).toLocaleString()}</span>
+          )}
           <span>{question.viewCount} views</span>
           <span>{question.answerCount} answers</span>
           {question.courseCode && <span>Course: {question.courseCode}</span>}

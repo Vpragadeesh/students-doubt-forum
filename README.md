@@ -119,7 +119,7 @@ Public reads; writes need `Authorization: Bearer <token>` from login.
 | Method & path | Purpose |
 | --- | --- |
 | `POST /api/auth/register` / `POST /api/auth/login` | College-email registration / JWT login |
-| `GET /api/questions?tag=dsa&q=bst&sort=votes&course=CS301&page=0` | Feed filtered by tag/keyword/course/semester; sort = newest/active/votes; `unanswered=true` for open doubts |
+| `GET /api/questions?tag=dsa&q=bst&sort=votes&course=CS301&page=0` | Feed filtered by tag/keyword/course/semester; sort = newest/active/votes; `unanswered=true` for open doubts. Search also supports `tag:dsa`, `score:>=5`, `answers:0`, `isaccepted:yes` operators |
 | `POST /api/questions` · `PUT`/`DELETE /api/questions/{id}` | Create / edit / delete own question |
 | `GET /api/questions/{id}` | Question detail (+view count) with answers and comments |
 | `POST /api/questions/{id}/vote` · `POST /api/answers/{id}/vote` | Up/downvote `{value: 1 \| -1}` (toggle/switch; self-vote 403) |
@@ -128,8 +128,8 @@ Public reads; writes need `Authorization: Bearer <token>` from login.
 | `PATCH /api/questions/{qId}/accept/{aId}` | Mark accepted solution (asker only, not own answer) |
 | `POST /api/questions/{id}/bookmark` | Toggle bookmark; `GET /api/users/me/bookmarks` lists yours |
 | `GET /api/leaderboard?limit=10` | Top contributors by reputation |
-| `GET /api/tags` | Subjects with descriptions and question counts |
-| `GET /api/users` · `GET /api/users/{id}` | Student/teacher profiles, stats and badges |
+| `GET /api/tags?sort=popular` | Subjects with descriptions, question counts and recent activity (sort = popular/name/new) |
+| `GET /api/users?role=TEACHER` · `GET /api/users/{id}` | Student/teacher profiles with stats, badges and top subjects (role filter: STUDENT/TEACHER/MODERATOR) |
 
 Errors return `{timestamp, status, error, message, fieldErrors}` with
 400 validation / 401 auth / 403 forbidden / 404 not found / 409 duplicate.
