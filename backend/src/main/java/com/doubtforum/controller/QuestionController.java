@@ -56,6 +56,9 @@ public class QuestionController {
             @RequestParam(required = false) String course,
             @RequestParam(required = false) String semester,
             @RequestParam(required = false, defaultValue = "false") boolean unanswered,
+            @RequestParam(required = false) Integer answersMin,
+            @RequestParam(required = false) Integer answersMax,
+            @RequestParam(required = false) Integer scoreMin,
             @RequestParam(required = false, defaultValue = "newest") String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -71,8 +74,18 @@ public class QuestionController {
         };
         int cappedSize = Math.max(1, Math.min(size, 100));
         PageRequest pageable = PageRequest.of(page, cappedSize, Sort.by(Sort.Direction.DESC, sortProperty));
-        return questionService.listQuestions(tags, q, course, semester, unanswered, pageable,
-                CurrentUser.idOrNull(authentication));
+        String operatorQuery = q == null ? "" : q;
+        if (answersMin != null) {
+            operatorQuery += " answers:>=" + answersMin;
+        }
+        if (answersMax != null) {
+            operatorQuery += " answers:<=" + answersMax;
+        }
+        if (scoreMin != null) {
+            operatorQuery += " score:>=" + scoreMin;
+        }
+        return questionService.listQuestions(tags, operatorQuery.trim(), course, semester, unanswered,
+                pageable, CurrentUser.idOrNull(authentication));
     }
 
     @GetMapping("/{id}")

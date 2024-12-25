@@ -352,6 +352,28 @@ class StackOverflowFeaturesTest {
                 .andExpect(jsonPath("$.topTags[0].slug").value("dsa"));
     }
 
+    @Test
+    void filterPanelParamsFeed() throws Exception {
+        String author = registerAndToken("filter-panel@test.edu");
+        long withAnswer = createQuestion(author, "Filterpanel answered question", Map.of());
+        long unanswered = createQuestion(author, "Filterpanel unanswered question", Map.of());
+        createAnswer(author, withAnswer, "Self answer for filter demo");
+
+        mockMvc.perform(get("/api/questions")
+                        .param("q", "Filterpanel")
+                        .param("answersMin", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value((int) withAnswer));
+
+        mockMvc.perform(get("/api/questions")
+                        .param("q", "Filterpanel")
+                        .param("answersMax", "0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value((int) unanswered));
+    }
+
     private long createQuestion(String token, String title, Map<String, Object> extra) throws Exception {
         Map<String, Object> payload = new java.util.LinkedHashMap<>(Map.of(
                 "title", title,
